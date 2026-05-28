@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guía de Arquitectura Limpia — CRUDrugstore</title>
+<style>
+:root {
+  --bg: #0f1117;
+  --card: #1a1d27;
+  --card-hover: #22263a;
+  --border: #2a2e3e;
+  --text: #e0e0e8;
+  --text-muted: #8888a0;
+  --accent-blue: #4a9eff;
+  --accent-green: #4ade80;
+  --accent-orange: #fb923c;
+  --accent-purple: #a78bfa;
+  --accent-red: #f87171;
+  --accent-yellow: #facc15;
+  --accent-cyan: #22d3ee;
+  --code-bg: #12141c;
+  --sidebar-w: 260px;
+  --keyword: #4a9eff;
+  --string: #4ade80;
+  --comment: #6b7280;
+  --func: #facc15;
+  --number: #fb923c;
+  --decorator: #a78bfa;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;line-height:1.7;overflow-x:hidden}
+
+/* Sidebar */
+.sidebar{position:fixed;top:0;left:0;width:var(--sidebar-w);height:100vh;background:var(--card);border-right:1px solid var(--border);overflow-y:auto;z-index:100;padding:20px 0;transition:transform .3s}
+.sidebar-header{padding:0 20px 16px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.sidebar-header h2{font-size:1rem;color:var(--accent-blue);margin-bottom:2px}
+.sidebar-header p{font-size:.72rem;color:var(--text-muted)}
+.sidebar nav a{display:block;padding:8px 20px;font-size:.82rem;color:var(--text-muted);text-decoration:none;border-left:3px solid transparent;transition:all .2s}
+.sidebar nav a:hover{color:var(--text);background:rgba(74,158,255,.06)}
+.sidebar nav a.active{color:var(--accent-blue);border-left-color:var(--accent-blue);background:rgba(74,158,255,.1);font-weight:600}
+.sidebar nav a .num{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;background:var(--border);font-size:.7rem;margin-right:6px;color:var(--text-muted)}
+.sidebar nav a.active .num{background:var(--accent-blue);color:#fff}
+
+/* Progress bar */
+.progress-bar{position:fixed;top:0;left:var(--sidebar-w);right:0;height:3px;background:var(--border);z-index:101}
+.progress-bar .fill{height:100%;background:linear-gradient(90deg,var(--accent-blue),var(--accent-purple));width:0;transition:width .15s}
+
+/* Main */
+.main{margin-left:var(--sidebar-w);padding:40px 48px 80px;max-width:960px}
+.main h1{font-size:2.2rem;margin-bottom:8px;background:linear-gradient(135deg,var(--accent-blue),var(--accent-purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.main .subtitle{color:var(--text-muted);font-size:1rem;margin-bottom:40px}
+
+/* Sections */
+section{margin-bottom:56px;opacity:0;transform:translateY(20px);transition:all .5s}
+section.visible{opacity:1;transform:translateY(0)}
+section h2{font-size:1.5rem;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid var(--border);color:var(--text)}
+section h3{font-size:1.15rem;margin:20px 0 10px;color:var(--accent-cyan)}
+section p{margin-bottom:12px;color:var(--text)}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px 24px;margin-bottom:16px;transition:all .25s}
+.card:hover{border-color:var(--accent-blue);box-shadow:0 0 20px rgba(74,158,255,.08)}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:20px}
+.mini-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;transition:all .25s}
+.mini-card:hover{transform:translateY(-2px);border-color:var(--accent-blue)}
+.mini-card .icon{font-size:1.8rem;margin-bottom:6px}
+.mini-card h4{font-size:.9rem;margin-bottom:4px}
+.mini-card p{font-size:.75rem;color:var(--text-muted)}
+
+/* Highlight box */
+.highlight{border-left:4px solid var(--accent-blue);background:rgba(74,158,255,.08);padding:14px 18px;border-radius:0 8px 8px 0;margin:16px 0;font-size:.9rem}
+.highlight.warn{border-left-color:var(--accent-orange);background:rgba(251,146,60,.08)}
+.highlight.danger{border-left-color:var(--accent-red);background:rgba(248,113,113,.08)}
+.highlight.success{border-left-color:var(--accent-green);background:rgba(74,222,128,.08)}
+
+/* Code blocks */
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 18px;overflow-x:auto;font-size:.82rem;line-height:1.65;margin:12px 0;font-family:'Cascadia Code','Fira Code','Consolas',monospace}
+code{font-family:'Cascadia Code','Fira Code','Consolas',monospace}
+pre code{display:block;white-space:pre}
+.kw{color:var(--keyword)}
+.st{color:var(--string)}
+.cm{color:var(--comment);font-style:italic}
+.fn{color:var(--func)}
+.nu{color:var(--number)}
+.dc{color:var(--decorator)}
+.cls{color:var(--accent-cyan)}
+.op{color:var(--text-muted)}
+.bi{color:var(--accent-orange)}
+
+/* Inline code */
+:not(pre)>code{background:var(--code-bg);padding:2px 7px;border-radius:4px;font-size:.82rem;border:1px solid var(--border)}
+
+/* Tabs */
+.tabs{margin:14px 0}
+.tab-btns{display:flex;gap:0;border-bottom:1px solid var(--border);overflow-x:auto}
+.tab-btn{padding:8px 16px;font-size:.78rem;background:transparent;border:none;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;font-family:inherit}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--accent-blue);border-bottom-color:var(--accent-blue);font-weight:600}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* Layer diagrams */
+.layer-diagram{display:flex;flex-direction:column;align-items:center;gap:0;margin:20px 0}
+.layer-box{padding:14px 24px;border-radius:8px;text-align:center;font-weight:600;font-size:.9rem;width:100%;max-width:500px;position:relative;transition:all .3s}
+.layer-box:hover{transform:scale(1.02)}
+.layer-box .layer-label{font-size:.7rem;font-weight:400;opacity:.8;margin-top:2px}
+
+/* Concentric circles (SVG-based, CSS kept for reference) */
+
+/* Flow diagrams */
+.flow{display:flex;flex-direction:column;align-items:center;gap:0;margin:16px 0}
+.flow-node{padding:10px 20px;border-radius:8px;font-size:.8rem;font-weight:600;text-align:center;min-width:200px;position:relative}
+.flow-arrow{width:2px;height:24px;background:var(--border);position:relative}
+.flow-arrow::after{content:'';position:absolute;bottom:-4px;left:-4px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--border)}
+.flow-node.api-n{background:rgba(74,158,255,.15);border:1px solid var(--accent-blue);color:var(--accent-blue)}
+.flow-node.app-n{background:rgba(74,222,128,.15);border:1px solid var(--accent-green);color:var(--accent-green)}
+.flow-node.dom-n{background:rgba(167,139,250,.15);border:1px solid var(--accent-purple);color:var(--accent-purple)}
+.flow-node.inf-n{background:rgba(251,146,60,.15);border:1px solid var(--accent-orange);color:var(--accent-orange)}
+.flow-node.db-n{background:rgba(248,113,113,.15);border:1px solid var(--accent-red);color:var(--accent-red)}
+.flow-node.label{background:transparent;border:1px dashed var(--border);color:var(--text-muted);font-weight:400;font-size:.72rem;min-width:100px;padding:4px 12px}
+
+/* Details/Summary */
+details{margin:12px 0}
+details summary{cursor:pointer;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-weight:600;font-size:.9rem;transition:all .2s;list-style:none;display:flex;align-items:center;gap:8px}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:'▸';font-size:.8rem;transition:transform .2s;color:var(--accent-blue)}
+details[open] summary::before{transform:rotate(90deg)}
+details[open] summary{border-radius:8px 8px 0 0;border-bottom-color:transparent}
+details .details-body{border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;padding:16px;background:var(--card)}
+
+/* SOLID cards */
+.solid-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.solid-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;transition:all .3s}
+.solid-card:hover{border-color:var(--accent-blue)}
+.solid-card .letter{font-size:2rem;font-weight:800;background:linear-gradient(135deg,var(--accent-blue),var(--accent-purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.solid-card h4{margin:4px 0 6px;font-size:.92rem}
+.solid-card p{font-size:.8rem;color:var(--text-muted);margin-bottom:6px}
+.solid-card code{font-size:.72rem}
+
+/* Comparison table */
+.cmp-table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.82rem}
+.cmp-table th{background:var(--card);padding:10px 12px;text-align:left;border:1px solid var(--border);color:var(--accent-blue);font-weight:600}
+.cmp-table td{padding:8px 12px;border:1px solid var(--border);vertical-align:top}
+.cmp-table tr:hover td{background:rgba(74,158,255,.04)}
+.cmp-table .same{color:var(--accent-green)}
+.cmp-table .changed{color:var(--accent-orange)}
+
+/* Tags */
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600;margin:0 2px}
+.tag-blue{background:rgba(74,158,255,.15);color:var(--accent-blue)}
+.tag-green{background:rgba(74,222,128,.15);color:var(--accent-green)}
+.tag-orange{background:rgba(251,146,60,.15);color:var(--accent-orange)}
+.tag-purple{background:rgba(167,139,250,.15);color:var(--accent-purple)}
+.tag-red{background:rgba(248,113,113,.15);color:var(--accent-red)}
+
+/* SVG arrows */
+.arrow-svg{display:block;margin:0 auto}
+
+/* Mobile */
+.menu-toggle{display:none;position:fixed;top:12px;left:12px;z-index:120;width:40px;height:40px;background:var(--card);border:1px solid var(--border);border-radius:8px;cursor:pointer;color:var(--text);font-size:1.2rem;line-height:40px;text-align:center}
+@media(max-width:860px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0;padding:24px 18px 60px}
+  .menu-toggle{display:block}
+  .progress-bar{left:0}
+  /* SVG circles are responsive via viewBox */
+}
+
+/* Animations */
+@keyframes fadeInUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.anim-fade{animation:fadeInUp .5s ease both}
+.anim-delay-1{animation-delay:.1s}
+.anim-delay-2{animation-delay:.2s}
+.anim-delay-3{animation-delay:.3s}
+.anim-delay-4{animation-delay:.4s}
+
+/* Diff code */
+.diff-add{background:rgba(74,222,128,.1);display:block}
+.diff-del{background:rgba(248,113,113,.1);display:block;text-decoration:line-through}
+.diff-line{padding:0 8px;display:block}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
+</style>
+</head>
+<body>
+
+<button class="menu-toggle" onclick="document.querySelector('.sidebar').classList.toggle('open')" aria-label="Menú">☰</button>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h2>CRUDrugstore</h2>
+    <p>Guía de Arquitectura Limpia</p>
+  </div>
+  <nav id="nav-links">
+    <a href="#sec1"><span class="num">1</span>¿Qué es Clean Arch?</a>
+    <a href="#sec2"><span class="num">2</span>Las 4 Capas</a>
+    <a href="#sec3"><span class="num">3</span>Capa de Dominio</a>
+    <a href="#sec4"><span class="num">4</span>Capa de Infraestructura</a>
+    <a href="#sec5"><span class="num">5</span>Capa de Aplicación</a>
+    <a href="#sec6"><span class="num">6</span>Capa de API</a>
+    <a href="#sec7"><span class="num">7</span>Flujo de Datos CRUD</a>
+    <a href="#sec8"><span class="num">8</span>Inyección de Dependencias</a>
+    <a href="#sec9"><span class="num">9</span>Principios SOLID</a>
+    <a href="#sec10"><span class="num">10</span>Migración MySQL → PgSQL</a>
+    <a href="#sec11"><span class="num">11</span>Testabilidad</a>
+    <a href="#sec12"><span class="num">12</span>Resumen y Buenas Prácticas</a>
+  </nav>
+</aside>
+
+<div class="progress-bar"><div class="fill" id="progress-fill"></div></div>
+
+<main class="main">
+<h1>Guía de Arquitectura Limpia</h1>
+<p class="subtitle">Proyecto CRUDrugstore — Python / FastAPI — Entidad de ejemplo: <strong>Categoría</strong></p>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 1 ════════════════════════════════════════════ -->
+<section id="sec1">
+<h2>1. ¿Qué es Clean Architecture?</h2>
+
+<p>La <strong>Arquitectura Limpia</strong> (Clean Architecture) es un diseño de software propuesto por Robert C. Martin ("Uncle Bob"). Su objetivo es separar el código en capas concéntricas donde las dependencias siempre apuntan hacia el centro.</p>
+
+<p>En el contexto de CRUDrugstore, esto significa que nuestra API para gestionar una drugstore está organizada de manera que:</p>
+<ul style="margin:8px 0 16px 20px;color:var(--text)">
+  <li>El <strong>dominio</strong> define qué es una categoría, un producto, un cliente</li>
+  <li>La <strong>aplicación</strong> define qué operaciones se pueden hacer (crear, obtener, listar, etc.)</li>
+  <li>La <strong>infraestructura</strong> sabe cómo guardar eso en MySQL</li>
+  <li>La <strong>API</strong> expone esos procesos como endpoints HTTP</li>
+</ul>
+
+<div class="card-grid">
+  <div class="mini-card"><div class="icon">🔄</div><h4>Separación de Concerns</h4><p>Cada capa tiene UNA sola responsabilidad</p></div>
+  <div class="mini-card"><div class="icon">🧪</div><h4>Testabilidad</h4><p>Se puede testear cada capa de forma aislada</p></div>
+  <div class="mini-card"><div class="icon">🔌</div><h4>Independencia</h4><p>El núcleo no depende de frameworks ni bases de datos</p></div>
+  <div class="mini-card"><div class="icon">♻️</div><h4>Cambios Fáciles</h4><p>Cambiar MySQL por PostgreSQL solo toca 1 capa</p></div>
+</div>
+
+<h3>Diagrama de Círculos Concéntricos</h3>
+
+<svg viewBox="0 0 520 400" style="width:100%;max-width:520px;display:block;margin:20px auto" xmlns="http://www.w3.org/2000/svg">
+  <!-- Outermost ring: API -->
+  <circle cx="200" cy="200" r="190" fill="rgba(74,158,255,.08)" stroke="#4a9eff" stroke-width="2"/>
+  <text x="200" y="22" text-anchor="middle" fill="#4a9eff" font-size="13" font-weight="700">🌐 API  (Presentación HTTP)</text>
+  <text x="200" y="38" text-anchor="middle" fill="#4a9eff" font-size="10" opacity=".7">rutas_categorias.py · esquemas.py · dependencias.py</text>
+
+  <!-- Second ring: Aplicación -->
+  <circle cx="200" cy="200" r="145" fill="rgba(74,222,128,.1)" stroke="#4ade80" stroke-width="2"/>
+  <text x="352" y="130" text-anchor="start" fill="#4ade80" font-size="13" font-weight="700">📋 Aplicación</text>
+  <text x="352" y="146" text-anchor="start" fill="#4ade80" font-size="10" opacity=".7">(Casos de Uso)</text>
+  <text x="352" y="162" text-anchor="start" fill="#4ade80" font-size="9" opacity=".6">crear_categoria.py</text>
+  <text x="352" y="175" text-anchor="start" fill="#4ade80" font-size="9" opacity=".6">obtener_categoria.py</text>
+  <text x="352" y="188" text-anchor="start" fill="#4ade80" font-size="9" opacity=".6">listar · actualizar · eliminar</text>
+  <line x1="348" y1="155" x2="300" y2="155" stroke="#4ade80" stroke-width="1" stroke-dasharray="4,3" opacity=".5"/>
+
+  <!-- Third ring: Infraestructura -->
+  <circle cx="200" cy="200" r="95" fill="rgba(251,146,60,.1)" stroke="#fb923c" stroke-width="2"/>
+  <text x="55" y="290" text-anchor="start" fill="#fb923c" font-size="13" font-weight="700">🔧 Infraestructura</text>
+  <text x="55" y="306" text-anchor="start" fill="#fb923c" font-size="10" opacity=".7">(Implementación técnica)</text>
+  <text x="55" y="322" text-anchor="start" fill="#fb923c" font-size="9" opacity=".6">repositorio_categoria_mysql.py</text>
+  <text x="55" y="335" text-anchor="start" fill="#fb923c" font-size="9" opacity=".6">conexion.py · pymysql</text>
+  <line x1="100" y1="286" x2="150" y2="250" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" opacity=".5"/>
+
+  <!-- Innermost: Dominio -->
+  <circle cx="200" cy="200" r="48" fill="rgba(167,139,250,.15)" stroke="#a78bfa" stroke-width="2"/>
+  <text x="200" y="196" text-anchor="middle" fill="#a78bfa" font-size="14" font-weight="700">💎</text>
+  <text x="200" y="212" text-anchor="middle" fill="#a78bfa" font-size="12" font-weight="700">Dominio</text>
+
+  <!-- Dependency arrows (outside → inside) -->
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#f87171"/>
+    </marker>
+  </defs>
+  <line x1="480" y1="200" x2="400" y2="200" stroke="#f87171" stroke-width="1.5" marker-end="url(#ah)" opacity=".6"/>
+  <text x="440" y="193" text-anchor="middle" fill="#f87171" font-size="9" opacity=".8">dependencias</text>
+  <text x="440" y="205" text-anchor="middle" fill="#f87171" font-size="9" opacity=".8">→ centro</text>
+</svg>
+
+<p style="text-align:center;font-size:.8rem;color:var(--text-muted);margin-top:8px">Las flechas de dependencia van de afuera hacia adentro →</p>
+
+  <div class="highlight">
+  <strong>Regla de oro:</strong> Las dependencias siempre apuntan hacia el centro. La capa externa (API) conoce a la interna (Dominio), pero <strong>nunca al revés</strong>. El Dominio no sabe que existe MySQL, FastAPI o internet.
+</div>
+
+<h3>¿Por qué importa en la práctica?</h3>
+
+<p>Imaginá que mañana decidís cambiar de MySQL a PostgreSQL. Sin Clean Architecture, tendrías que buscar y modificar <strong>todos los archivos</strong> que contengan código SQL. Con Clean Architecture, solo modificás los archivos de la capa de Infraestructura — los otros 3 niveles ni se enteran.</p>
+
+<p>Otro ejemplo: si querés agregar un endpoint de Telegram para consultar categorías, solo agregás una nueva capa de presentación. Los casos de uso y el dominio ya están listos para reusarse.</p>
+
+<div class="card-grid" style="margin-top:16px">
+  <div class="mini-card" style="border-left:3px solid var(--accent-green)">
+    <h4 style="color:var(--accent-green);font-size:.8rem">Sin Clean Arch</h4>
+    <p style="font-size:.72rem">Cambiar BD = tocar 50+ archivos, reescribir lógica de negocio, arriesgar bugs</p>
+  </div>
+  <div class="mini-card" style="border-left:3px solid var(--accent-blue)">
+    <h4 style="color:var(--accent-blue);font-size:.8rem">Con Clean Arch</h4>
+    <p style="font-size:.72rem">Cambiar BD = modificar 2-3 archivos en infraestructura, cero riesgo</p>
+  </div>
+</div>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 2 ════════════════════════════════════════════ -->
+<section id="sec2">
+<h2>2. Las 4 Capas del Proyecto</h2>
+
+<p>El proyecto CRUDrugstore está organizado en 4 carpetas principales, cada una representando una capa de la arquitectura. Cada capa solo puede "ver" hacia adentro (hacia el dominio), nunca hacia afuera.</p>
+
+<div class="highlight">
+  <strong>Estructura del proyecto:</strong>
+  <br><code>CRUDrugstore/</code>
+  <br>├── <code style="color:var(--accent-blue)">api/</code> — Rutas, Esquemas Pydantic, Dependencias
+  <br>├── <code style="color:var(--accent-green)">aplicacion/</code> — Casos de Uso (un directorio por entidad)
+  <br>├── <code style="color:var(--accent-orange)">infraestructura/</code> — Repositorios MySQL, Conexión BD, JWT
+  <br>├── <code style="color:var(--accent-purple)">dominio/</code> — Entidades, Interfaces ABC, Excepciones, Validaciones
+  <br>└── <code>main.py</code> — Punto de entrada (FastAPI + CORS)
+</div>
+
+<div class="layer-diagram">
+  <div class="layer-box" style="background:rgba(74,158,255,.12);border:2px solid var(--accent-blue)">
+    🌐 api/ — Presentación HTTP
+    <div class="layer-label">Rutas, Esquemas Pydantic, Dependencias</div>
+  </div>
+  <div style="width:2px;height:16px;background:var(--border);position:relative"><div style="position:absolute;bottom:-4px;left:-4px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--border)"></div></div>
+  <div class="layer-box" style="background:rgba(74,222,128,.12);border:2px solid var(--accent-green)">
+    📋 aplicacion/ — Casos de Uso
+    <div class="layer-label">CrearCategoria, ObtenerCategoria, ListarCategorias, ActualizarCategoria, EliminarCategoria</div>
+  </div>
+  <div style="width:2px;height:16px;background:var(--border);position:relative"><div style="position:absolute;bottom:-4px;left:-4px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--border)"></div></div>
+  <div class="layer-box" style="background:rgba(251,146,60,.12);border:2px solid var(--accent-orange)">
+    🔧 infraestructura/ — Implementación Técnica
+    <div class="layer-label">RepositorioMySQL, Conexión BD, JWT</div>
+  </div>
+  <div style="width:2px;height:16px;background:var(--border);position:relative"><div style="position:absolute;bottom:-4px;left:-4px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--border)"></div></div>
+  <div class="layer-box" style="background:rgba(167,139,250,.12);border:2px solid var(--accent-purple)">
+    💎 dominio/ — El Núcleo
+    <div class="layer-label">Entidades, Interfaces de Repositorio, Excepciones, Validaciones</div>
+  </div>
+</div>
+
+<h3>Archivos de Categoría en cada capa</h3>
+
+<table class="cmp-table">
+  <thead><tr><th>Capa</th><th>Carpeta</th><th>Archivos</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag tag-purple">Dominio</span></td><td><code>dominio/</code></td><td><code>entidades/categoria.py</code>, <code>repositorios/repositorio_categoria.py</code>, <code>excepciones.py</code>, <code>validaciones.py</code></td></tr>
+    <tr><td><span class="tag tag-orange">Infraestr.</span></td><td><code>infraestructura/</code></td><td><code>repositorios/repositorio_categoria_mysql.py</code>, <code>basedatos/conexion.py</code></td></tr>
+    <tr><td><span class="tag tag-green">Aplicación</span></td><td><code>aplicacion/</code></td><td><code>casos_de_uso/categorias/crear_categoria.py</code>, <code>obtener_categoria.py</code>, <code>listar_categorias.py</code>, <code>actualizar_categoria.py</code>, <code>eliminar_categoria.py</code></td></tr>
+    <tr><td><span class="tag tag-blue">API</span></td><td><code>api/</code></td><td><code>rutas/rutas_categorias.py</code>, <code>esquemas.py</code>, <code>dependencias.py</code></td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 3 ════════════════════════════════════════════ -->
+<section id="sec3">
+<h2>3. Capa de Dominio — El Corazón</h2>
+
+<p>El dominio es el núcleo de la aplicación. Define <strong>qué</strong> es una categoría, <strong>cómo se valida</strong>, y <strong>qué operaciones</strong> se pueden hacer con ella. <strong>Nunca importa de fuera.</strong></p>
+
+<div class="tabs" data-tab-group="dominio">
+  <div class="tab-btns">
+    <button class="tab-btn active" data-tab="dom-entidad">categoria.py</button>
+    <button class="tab-btn" data-tab="dom-repo">repositorio_categoria.py</button>
+    <button class="tab-btn" data-tab="dom-excep">excepciones.py</button>
+    <button class="tab-btn" data-tab="dom-valid">validaciones.py</button>
+  </div>
+
+  <div class="tab-content active" id="dom-entidad">
+<pre><code><span class="cm"># dominio/entidades/categoria.py</span>
+<span class="cm"># Representa una fila de la tabla 'categorias'.</span>
+<span class="cm"># El dominio define QUÉ es una categoría y sus reglas.</span>
+
+<span class="kw">from</span> dominio.validaciones <span class="kw">import</span> validar_no_vacio
+
+
+<span class="kw">class</span> <span class="cls">Categoria</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, nombre: <span class="cls">str</span>, id_categoria: <span class="cls">int</span> = <span class="kw">None</span>):
+        <span class="bi">self</span>.id_categoria = id_categoria
+        <span class="bi">self</span>.nombre = nombre
+
+    <span class="kw">def</span> <span class="fn">validar</span>(<span class="bi">self</span>):
+        validar_no_vacio(<span class="bi">self</span>.nombre, <span class="st">'nombre'</span>)</code></pre>
+  </div>
+
+  <div class="tab-content" id="dom-repo">
+<pre><code><span class="cm"># dominio/repositorios/repositorio_categoria.py</span>
+<span class="cm"># Este es un CONTRATO. Define qué operaciones se pueden hacer</span>
+<span class="cm"># con categorías, pero NO dice cómo se hacen.</span>
+
+<span class="kw">from</span> abc <span class="kw">import</span> ABC, abstractmethod
+<span class="kw">from</span> dominio.entidades.categoria <span class="kw">import</span> Categoria
+
+
+<span class="kw">class</span> <span class="cls">RepositorioCategoria</span>(ABC):
+
+    <span class="dc">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">crear</span>(<span class="bi">self</span>, categoria: Categoria) -> Categoria:
+        <span class="kw">pass</span>
+
+    <span class="dc">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">obtener_por_id</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>) -> Categoria | <span class="kw">None</span>:
+        <span class="kw">pass</span>
+
+    <span class="dc">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">obtener_todos</span>(<span class="bi">self</span>) -> <span class="cls">list</span>[Categoria]:
+        <span class="kw">pass</span>
+
+    <span class="dc">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">actualizar</span>(<span class="bi">self</span>, categoria: Categoria) -> Categoria:
+        <span class="kw">pass</span>
+
+    <span class="dc">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">eliminar</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>) -> <span class="kw">None</span>:
+        <span class="kw">pass</span></code></pre>
+  </div>
+
+  <div class="tab-content" id="dom-excep">
+<pre><code><span class="cm"># dominio/excepciones.py</span>
+<span class="cm"># Son errores propios del negocio, NO errores técnicos.</span>
+
+
+<span class="kw">class</span> <span class="cls">ErrorDeValidacion</span>(<span class="cls">Exception</span>):
+    <span class="st">"""Se lanza cuando un dato no cumple las reglas del negocio."""</span>
+    <span class="kw">pass</span>
+
+
+<span class="kw">class</span> <span class="cls">EntidadNoEncontrada</span>(<span class="cls">Exception</span>):
+    <span class="st">"""Se lanza cuando se busca algo que no existe."""</span>
+    <span class="kw">pass</span>
+
+
+<span class="kw">class</span> <span class="cls">EntidadDuplicada</span>(<span class="cls">Exception</span>):
+    <span class="st">"""Se lanza cuando se intenta crear algo que ya existe."""</span>
+    <span class="kw">pass</span></code></pre>
+  </div>
+
+  <div class="tab-content" id="dom-valid">
+<pre><code><span class="cm"># dominio/validaciones.py</span>
+<span class="cm"># Funciones que verifican que los datos cumplan las reglas</span>
+<span class="cm"># del negocio ANTES de guardarlos en la base de datos.</span>
+
+<span class="kw">import</span> re
+<span class="kw">from</span> dominio.excepciones <span class="kw">import</span> ErrorDeValidacion
+
+
+<span class="kw">def</span> <span class="fn">validar_solo_letras</span>(valor: <span class="cls">str</span>, nombre_campo: <span class="cls">str</span>):
+    <span class="kw">if not</span> re.match(<span class="st">r'^[a-zA-ZáéíóúñÑ\s]+$'</span>, valor):
+        <span class="kw">raise</span> ErrorDeValidacion(
+            <span class="st">f"El campo '</span>{nombre_campo}<span class="st">' solo puede contener letras."</span>
+        )
+
+
+<span class="kw">def</span> <span class="fn">validar_no_vacio</span>(valor: <span class="cls">str</span>, nombre_campo: <span class="cls">str</span>):
+    <span class="kw">if</span> valor <span class="kw">is</span> <span class="kw">None</span> <span class="kw">or</span> <span class="cls">str</span>(valor).strip() == <span class="st">''</span>:
+        <span class="kw">raise</span> ErrorDeValidacion(
+            <span class="st">f"El campo '</span>{nombre_campo}<span class="st">' es obligatorio."</span>
+        )</code></pre>
+  </div>
+</div>
+
+<div class="highlight danger">
+  <strong>⚠️ Regla absoluta:</strong> Esta capa <strong>NUNCA</strong> importa de las capas externas. No sabe que existe FastAPI, MySQL, ni HTTP. Solo importa de sí misma.
+</div>
+
+<h3>¿Por qué una interfaz abstracta?</h3>
+
+<p>La interfaz <code>RepositorioCategoria</code> es como un <strong>contrato</strong>. Dice "cualquier repositorio de categorías DEBE tener estos 5 métodos". Pero no dice <em>cómo</em> funcionan internamente.</p>
+
+<p>Esto permite crear múltiples implementaciones:</p>
+<ul style="margin:8px 0 8px 20px;color:var(--text)">
+  <li><code>RepositorioCategoriaMySQL</code> — para producción con MySQL</li>
+  <li><code>RepositorioCategoriaPostgres</code> — futura migración a PostgreSQL</li>
+  <li><code>RepositorioCategoriaMock</code> — para tests unitarios</li>
+  <li><code>RepositorioCategoriaArchivo</code> — para pruebas con archivos CSV</li>
+</ul>
+
+<p>Todas implementan los mismos métodos. El caso de uso no nota la diferencia.</p>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 4 ════════════════════════════════════════════ -->
+<section id="sec4">
+<h2>4. Capa de Infraestructura — La Implementación Técnica</h2>
+
+<p>Infraestructura contiene el código <strong>concreto</strong>: cómo se conecta a la base de datos y cómo se ejecutan las consultas SQL. Implementa los contratos definidos en el dominio.</p>
+
+<div class="tabs" data-tab-group="infra">
+  <div class="tab-btns">
+    <button class="tab-btn active" data-tab="inf-conexion">conexion.py</button>
+    <button class="tab-btn" data-tab="inf-repo">repositorio_categoria_mysql.py</button>
+  </div>
+
+  <div class="tab-content active" id="inf-conexion">
+<pre><code><span class="cm"># infraestructura/basedatos/conexion.py</span>
+<span class="cm"># Usa pymysql para conectarse a MySQL.</span>
+<span class="cm"># DictCursor devuelve diccionarios en lugar de tuplas.</span>
+
+<span class="kw">import</span> os
+<span class="kw">import</span> pymysql
+<span class="kw">from</span> pymysql.cursors <span class="kw">import</span> DictCursor
+<span class="kw">from</span> dotenv <span class="kw">import</span> load_dotenv
+
+load_dotenv(override=<span class="kw">True</span>)
+
+
+<span class="kw">def</span> <span class="fn">obtener_conexion</span>():
+    <span class="st">"""Crea y devuelve una conexión a MySQL."""</span>
+    conexion = pymysql.connect(
+        host=os.getenv(<span class="st">'DB_HOST'</span>, <span class="st">'localhost'</span>),
+        port=<span class="cls">int</span>(os.getenv(<span class="st">'DB_PORT'</span>, <span class="nu">3306</span>)),
+        user=os.getenv(<span class="st">'DB_USUARIO'</span>, <span class="st">'root'</span>),
+        password=os.getenv(<span class="st">'DB_PASSWORD'</span>, <span class="st">''</span>),
+        database=os.getenv(<span class="st">'DB_NOMBRE'</span>, <span class="st">'drugstore'</span>),
+        cursorclass=DictCursor,
+        autocommit=<span class="kw">True</span>,
+    )
+    <span class="kw">return</span> conexion</code></pre>
+  </div>
+
+  <div class="tab-content" id="inf-repo">
+<pre><code><span class="cm"># infraestructura/repositorios/repositorio_categoria_mysql.py</span>
+<span class="cm"># Implementa el contrato RepositorioCategoria con código real de MySQL.</span>
+
+<span class="kw">from</span> dominio.entidades.categoria <span class="kw">import</span> Categoria
+<span class="kw">from</span> dominio.excepciones <span class="kw">import</span> EntidadDuplicada
+<span class="kw">from</span> dominio.repositorios.repositorio_categoria <span class="kw">import</span> RepositorioCategoria
+<span class="kw">from</span> infraestructura.basedatos.conexion <span class="kw">import</span> obtener_conexion
+
+
+<span class="kw">class</span> <span class="cls">RepositorioCategoriaMySQL</span>(RepositorioCategoria):
+
+    <span class="kw">def</span> <span class="fn">crear</span>(<span class="bi">self</span>, categoria: Categoria) -> Categoria:
+        conexion = obtener_conexion()
+        <span class="kw">try</span>:
+            <span class="kw">with</span> conexion.cursor() <span class="kw">as</span> cursor:
+                sql = <span class="st">"INSERT INTO categorias (nombre) VALUES (%s)"</span>
+                cursor.execute(sql, (categoria.nombre,))
+                categoria.id_categoria = cursor.lastrowid
+            <span class="kw">return</span> categoria
+        <span class="kw">except</span> <span class="cls">Exception</span> <span class="kw">as</span> e:
+            <span class="kw">if</span> <span class="st">'Duplicate'</span> <span class="kw">in</span> <span class="cls">str</span>(e):
+                <span class="kw">raise</span> EntidadDuplicada(
+                    <span class="st">f"Ya existe una categoría con nombre '</span>{categoria.nombre}<span class="st">'."</span>
+                )
+            <span class="kw">raise</span>
+        <span class="kw">finally</span>:
+            conexion.close()
+
+    <span class="kw">def</span> <span class="fn">obtener_por_id</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>) -> Categoria | <span class="kw">None</span>:
+        conexion = obtener_conexion()
+        <span class="kw">try</span>:
+            <span class="kw">with</span> conexion.cursor() <span class="kw">as</span> cursor:
+                sql = <span class="st">"SELECT * FROM categorias WHERE id_categoria = %s"</span>
+                cursor.execute(sql, (id_categoria,))
+                fila = cursor.fetchone()
+            <span class="kw">if</span> fila <span class="kw">is</span> <span class="kw">None</span>:
+                <span class="kw">return</span> <span class="kw">None</span>
+            <span class="kw">return</span> Categoria(
+                id_categoria=fila[<span class="st">'id_categoria'</span>],
+                nombre=fila[<span class="st">'nombre'</span>],
+            )
+        <span class="kw">finally</span>:
+            conexion.close()
+
+    <span class="kw">def</span> <span class="fn">obtener_todos</span>(<span class="bi">self</span>) -> <span class="cls">list</span>[Categoria]:
+        conexion = obtener_conexion()
+        <span class="kw">try</span>:
+            <span class="kw">with</span> conexion.cursor() <span class="kw">as</span> cursor:
+                sql = <span class="st">"SELECT * FROM categorias ORDER BY id_categoria"</span>
+                cursor.execute(sql)
+                filas = cursor.fetchall()
+            <span class="kw">return</span> [
+                Categoria(id_categoria=f[<span class="st">'id_categoria'</span>], nombre=f[<span class="st">'nombre'</span>])
+                <span class="kw">for</span> f <span class="kw">in</span> filas
+            ]
+        <span class="kw">finally</span>:
+            conexion.close()
+
+    <span class="kw">def</span> <span class="fn">actualizar</span>(<span class="bi">self</span>, categoria: Categoria) -> Categoria:
+        conexion = obtener_conexion()
+        <span class="kw">try</span>:
+            <span class="kw">with</span> conexion.cursor() <span class="kw">as</span> cursor:
+                sql = <span class="st">"UPDATE categorias SET nombre = %s WHERE id_categoria = %s"</span>
+                cursor.execute(sql, (categoria.nombre, categoria.id_categoria))
+            <span class="kw">return</span> categoria
+        <span class="kw">except</span> <span class="cls">Exception</span> <span class="kw">as</span> e:
+            <span class="kw">if</span> <span class="st">'Duplicate'</span> <span class="kw">in</span> <span class="cls">str</span>(e):
+                <span class="kw">raise</span> EntidadDuplicada(
+                    <span class="st">f"Ya existe una categoría con nombre '</span>{categoria.nombre}<span class="st">'."</span>
+                )
+            <span class="kw">raise</span>
+        <span class="kw">finally</span>:
+            conexion.close()
+
+    <span class="kw">def</span> <span class="fn">eliminar</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>) -> <span class="kw">None</span>:
+        conexion = obtener_conexion()
+        <span class="kw">try</span>:
+            <span class="kw">with</span> conexion.cursor() <span class="kw">as</span> cursor:
+                sql = <span class="st">"DELETE FROM categorias WHERE id_categoria = %s"</span>
+                cursor.execute(sql, (id_categoria,))
+        <span class="kw">finally</span>:
+            conexion.close()</code></pre>
+  </div>
+</div>
+
+<div class="highlight">
+  <strong>Patrones MySQL específicos:</strong>
+  <br>• <code>cursor.lastrowid</code> — obtiene el ID generado tras un INSERT
+  <br>• <code>DictCursor</code> — devuelve diccionarios <code>{'id_categoria': 1, 'nombre': 'Limpieza'}</code>
+  <br>• <code>%s</code> — placeholders para parámetros (previene SQL injection)
+  <br>• <code>'Duplicate' in str(e)</code> — detecta violación de UNIQUE en MySQL
+</div>
+
+<h3>Estructura de cada método del repositorio</h3>
+
+<p>Cada método sigue el mismo patrón: abrir conexión, ejecutar SQL, procesar resultado, cerrar conexión.</p>
+
+<pre><code><span class="kw">def</span> <span class="fn">obtener_por_id</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>) -> Categoria | <span class="kw">None</span>:
+    conexion = obtener_conexion()          <span class="cm"># 1. Abrir conexión</span>
+    <span class="kw">try</span>:
+        <span class="kw">with</span> conexion.cursor() <span class="kw">as</span> cursor:    <span class="cm"># 2. Crear cursor</span>
+            sql = <span class="st">"SELECT * FROM categorias WHERE id_categoria = %s"</span>
+            cursor.execute(sql, (id_categoria,))  <span class="cm"># 3. Ejecutar SQL</span>
+            fila = cursor.fetchone()       <span class="cm"># 4. Obtener resultado</span>
+        <span class="kw">if</span> fila <span class="kw">is</span> <span class="kw">None</span>:
+            <span class="kw">return</span> <span class="kw">None</span>                   <span class="cm"># 5a. No encontrado → None</span>
+        <span class="kw">return</span> Categoria(                  <span class="cm"># 5b. Encontrado → entidad</span>
+            id_categoria=fila[<span class="st">'id_categoria'</span>],
+            nombre=fila[<span class="st">'nombre'</span>],
+        )
+    <span class="kw">finally</span>:
+        conexion.close()                   <span class="cm"># 6. Siempre cerrar</span></code></pre>
+
+<p>El bloque <code>try/finally</code> garantiza que la conexión se cierre incluso si hay un error. Esto evita <strong>fugas de conexiones</strong> que podrían bloquear la base de datos.</p>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 5 ════════════════════════════════════════════ -->
+<section id="sec5">
+<h2>5. Capa de Aplicación — Los Casos de Uso</h2>
+
+<p>Cada caso de uso es una clase con un solo método <code>ejecutar()</code>. Orquesta la lógica de negocio: recibe datos, crea la entidad, la valida y delega al repositorio. <strong>Recibe la interfaz</strong> (no la implementación concreta).</p>
+
+<div class="tabs" data-tab-group="casos">
+  <div class="tab-btns">
+    <button class="tab-btn active" data-tab="cu-crear">CrearCategoria</button>
+    <button class="tab-btn" data-tab="cu-obtener">ObtenerCategoria</button>
+    <button class="tab-btn" data-tab="cu-listar">ListarCategorias</button>
+    <button class="tab-btn" data-tab="cu-actualizar">ActualizarCategoria</button>
+    <button class="tab-btn" data-tab="cu-eliminar">EliminarCategoria</button>
+  </div>
+
+  <div class="tab-content active" id="cu-crear">
+<pre><code><span class="cm"># aplicacion/casos_de_uso/categorias/crear_categoria.py</span>
+
+<span class="kw">from</span> dominio.entidades.categoria <span class="kw">import</span> Categoria
+<span class="kw">from</span> dominio.repositorios.repositorio_categoria <span class="kw">import</span> RepositorioCategoria
+
+
+<span class="kw">class</span> <span class="cls">CrearCategoria</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, repositorio: RepositorioCategoria):
+        <span class="bi">self</span>.repositorio = repositorio
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>, nombre: <span class="cls">str</span>) -> Categoria:
+        categoria = Categoria(nombre=nombre)
+        categoria.validar()
+        <span class="kw">return</span> <span class="bi">self</span>.repositorio.crear(categoria)</code></pre>
+  </div>
+
+  <div class="tab-content" id="cu-obtener">
+<pre><code><span class="cm"># aplicacion/casos_de_uso/categorias/obtener_categoria.py</span>
+
+<span class="kw">from</span> dominio.entidades.categoria <span class="kw">import</span> Categoria
+<span class="kw">from</span> dominio.excepciones <span class="kw">import</span> EntidadNoEncontrada
+<span class="kw">from</span> dominio.repositorios.repositorio_categoria <span class="kw">import</span> RepositorioCategoria
+
+
+<span class="kw">class</span> <span class="cls">ObtenerCategoria</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, repositorio: RepositorioCategoria):
+        <span class="bi">self</span>.repositorio = repositorio
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>) -> Categoria:
+        categoria = <span class="bi">self</span>.repositorio.obtener_por_id(id_categoria)
+        <span class="kw">if</span> categoria <span class="kw">is</span> <span class="kw">None</span>:
+            <span class="kw">raise</span> EntidadNoEncontrada(
+                <span class="st">f"No se encontró la categoría con id </span>{id_categoria}<span class="st">."</span>
+            )
+        <span class="kw">return</span> categoria</code></pre>
+  </div>
+
+  <div class="tab-content" id="cu-listar">
+<pre><code><span class="cm"># aplicacion/casos_de_uso/categorias/listar_categorias.py</span>
+
+<span class="kw">from</span> dominio.entidades.categoria <span class="kw">import</span> Categoria
+<span class="kw">from</span> dominio.repositorios.repositorio_categoria <span class="kw">import</span> RepositorioCategoria
+
+
+<span class="kw">class</span> <span class="cls">ListarCategorias</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, repositorio: RepositorioCategoria):
+        <span class="bi">self</span>.repositorio = repositorio
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>) -> <span class="cls">list</span>[Categoria]:
+        <span class="kw">return</span> <span class="bi">self</span>.repositorio.obtener_todos()</code></pre>
+  </div>
+
+  <div class="tab-content" id="cu-actualizar">
+<pre><code><span class="cm"># aplicacion/casos_de_uso/categorias/actualizar_categoria.py</span>
+
+<span class="kw">from</span> dominio.entidades.categoria <span class="kw">import</span> Categoria
+<span class="kw">from</span> dominio.excepciones <span class="kw">import</span> EntidadNoEncontrada
+<span class="kw">from</span> dominio.repositorios.repositorio_categoria <span class="kw">import</span> RepositorioCategoria
+
+
+<span class="kw">class</span> <span class="cls">ActualizarCategoria</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, repositorio: RepositorioCategoria):
+        <span class="bi">self</span>.repositorio = repositorio
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>, nombre: <span class="cls">str</span>) -> Categoria:
+        existente = <span class="bi">self</span>.repositorio.obtener_por_id(id_categoria)
+        <span class="kw">if</span> existente <span class="kw">is</span> <span class="kw">None</span>:
+            <span class="kw">raise</span> EntidadNoEncontrada(
+                <span class="st">f"No se encontró la categoría con id </span>{id_categoria}<span class="st">."</span>
+            )
+        categoria = Categoria(nombre=nombre, id_categoria=id_categoria)
+        categoria.validar()
+        <span class="kw">return</span> <span class="bi">self</span>.repositorio.actualizar(categoria)</code></pre>
+  </div>
+
+  <div class="tab-content" id="cu-eliminar">
+<pre><code><span class="cm"># aplicacion/casos_de_uso/categorias/eliminar_categoria.py</span>
+
+<span class="kw">from</span> dominio.excepciones <span class="kw">import</span> EntidadNoEncontrada
+<span class="kw">from</span> dominio.repositorios.repositorio_categoria <span class="kw">import</span> RepositorioCategoria
+
+
+<span class="kw">class</span> <span class="cls">EliminarCategoria</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, repositorio: RepositorioCategoria):
+        <span class="bi">self</span>.repositorio = repositorio
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>, id_categoria: <span class="cls">int</span>) -> <span class="kw">None</span>:
+        existente = <span class="bi">self</span>.repositorio.obtener_por_id(id_categoria)
+        <span class="kw">if</span> existente <span class="kw">is</span> <span class="kw">None</span>:
+            <span class="kw">raise</span> EntidadNoEncontrada(
+                <span class="st">f"No se encontró la categoría con id </span>{id_categoria}<span class="st">."</span>
+            )
+        <span class="bi">self</span>.repositorio.eliminar(id_categoria)</code></pre>
+  </div>
+</div>
+
+<div class="highlight success">
+  <strong>Patrón clave:</strong> Fijate que todos los casos de uso reciben <code>RepositorioCategoria</code> (la interfaz abstracta), <strong>nunca</strong> <code>RepositorioCategoriaMySQL</code>. Esto permite cambiar la implementación sin tocar una sola línea de código en esta capa.
+</div>
+
+<h3>Anatomía de un caso de uso</h3>
+
+<p>Cada caso de uso sigue el mismo patrón estructural:</p>
+
+<pre><code><span class="kw">class</span> <span class="cls">CrearCategoria</span>:                          <span class="cm"># 1. Nombre = verbo + entidad</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, repositorio: RepositorioCategoria):  <span class="cm"># 2. Recibe la INTERFAZ</span>
+        <span class="bi">self</span>.repositorio = repositorio              <span class="cm"># 3. La guarda como atributo</span>
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>, nombre: <span class="cls">str</span>) -> Categoria:  <span class="cm"># 4. Un solo método público</span>
+        categoria = Categoria(nombre=nombre)         <span class="cm"># 5. Crea la entidad</span>
+        categoria.validar()                          <span class="cm"># 6. Valida reglas de negocio</span>
+        <span class="kw">return</span> <span class="bi">self</span>.repositorio.crear(categoria)      <span class="cm"># 7. Delega al repositorio</span></code></pre>
+
+<p>Los casos de uso de <strong>obtener</strong>, <strong>actualizar</strong> y <strong>eliminar</strong> incluyen un paso adicional: verifican que la entidad exista antes de operar, lanzando <code>EntidadNoEncontrada</code> si no la encuentran.</p>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 6 ════════════════════════════════════════════ -->
+<section id="sec6">
+<h2>6. Capa de API — La Puerta de Entrada</h2>
+
+<p>FastAPI expone los endpoints HTTP. Cada request pasa por: validación Pydantic → dependencia (repositorio) → caso de uso → respuesta JSON.</p>
+
+<h3>Mapa de endpoints de Categoría</h3>
+
+<table class="cmp-table">
+  <thead><tr><th>Método</th><th>Ruta</th><th>Función</th><th>Caso de Uso</th><th>HTTP Status</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag tag-green">POST</span></td><td><code>/api/categorias/</code></td><td>crear()</td><td>CrearCategoria</td><td>201 Created</td></tr>
+    <tr><td><span class="tag tag-blue">GET</span></td><td><code>/api/categorias/</code></td><td>listar()</td><td>ListarCategorias</td><td>200 OK</td></tr>
+    <tr><td><span class="tag tag-blue">GET</span></td><td><code>/api/categorias/{id}</code></td><td>obtener()</td><td>ObtenerCategoria</td><td>200 OK / 404</td></tr>
+    <tr><td><span class="tag tag-orange">PUT</span></td><td><code>/api/categorias/{id}</code></td><td>actualizar()</td><td>ActualizarCategoria</td><td>200 OK / 404</td></tr>
+    <tr><td><span class="tag tag-red">DELETE</span></td><td><code>/api/categorias/{id}</code></td><td>eliminar()</td><td>EliminarCategoria</td><td>204 No Content</td></tr>
+  </tbody>
+</table>
+
+<h3>Cómo funciona Depends()</h3>
+
+<p><code>Depends()</code> es un mecanismo de FastAPI que ejecuta una función <strong>antes</strong> del endpoint y pasa su resultado como parámetro. Es como un "middleware" por endpoint:</p>
+
+<pre><code><span class="cm"># FastAPI hace esto internamente:</span>
+<span class="cm"># 1. Llama a obtener_repo_categoria() → crea RepositorioCategoriaMySQL</span>
+<span class="cm"># 2. Llama a obtener_usuario_actual() → verifica JWT, devuelve payload</span>
+<span class="cm"># 3. Pasa ambos resultados como parámetros al endpoint</span>
+
+<span class="dc">@router.post</span>(<span class="st">"/"</span>)
+<span class="kw">def</span> <span class="fn">crear</span>(
+    datos: CategoriaCrear,                          <span class="cm"># ← del JSON body</span>
+    repo=<span class="cls">Depends</span>(obtener_repo_categoria),            <span class="cm"># ← inyectado por FastAPI</span>
+    usuario=<span class="cls">Depends</span>(obtener_usuario_actual),         <span class="cm"># ← verificado por FastAPI</span>
+):
+    <span class="cm"># Acá 'repo' ya es una instancia de RepositorioCategoriaMySQL</span>
+    <span class="cm"># Acá 'usuario' ya es el payload del JWT verificado</span>
+    ...</code></pre>
+
+<div class="tabs" data-tab-group="api">
+  <div class="tab-btns">
+    <button class="tab-btn active" data-tab="api-rutas">rutas_categorias.py</button>
+    <button class="tab-btn" data-tab="api-esquemas">esquemas.py</button>
+    <button class="tab-btn" data-tab="api-dep">dependencias.py</button>
+  </div>
+
+  <div class="tab-content active" id="api-rutas">
+<pre><code><span class="cm"># api/rutas/rutas_categorias.py</span>
+
+<span class="kw">from</span> fastapi <span class="kw">import</span> APIRouter, Depends, HTTPException, status
+<span class="kw">from</span> api.esquemas <span class="kw">import</span> CategoriaCrear, CategoriaRespuesta
+<span class="kw">from</span> api.dependencias <span class="kw">import</span> obtener_repo_categoria, obtener_usuario_actual
+<span class="kw">from</span> aplicacion.casos_de_uso.categorias.crear_categoria <span class="kw">import</span> CrearCategoria
+<span class="kw">from</span> aplicacion.casos_de_uso.categorias.obtener_categoria <span class="kw">import</span> ObtenerCategoria
+<span class="kw">from</span> aplicacion.casos_de_uso.categorias.listar_categorias <span class="kw">import</span> ListarCategorias
+<span class="kw">from</span> aplicacion.casos_de_uso.categorias.actualizar_categoria <span class="kw">import</span> ActualizarCategoria
+<span class="kw">from</span> aplicacion.casos_de_uso.categorias.eliminar_categoria <span class="kw">import</span> EliminarCategoria
+<span class="kw">from</span> dominio.excepciones <span class="kw">import</span> ErrorDeValidacion, EntidadNoEncontrada, EntidadDuplicada
+
+router = APIRouter(prefix=<span class="st">"/categorias"</span>, tags=[<span class="st">"Categorías"</span>])
+
+
+<span class="dc">@router.post</span>(<span class="st">"/"</span>, response_model=CategoriaRespuesta, status_code=<span class="nu">201</span>)
+<span class="kw">def</span> <span class="fn">crear</span>(datos: CategoriaCrear,
+           repo=<span class="cls">Depends</span>(obtener_repo_categoria),
+           usuario=<span class="cls">Depends</span>(obtener_usuario_actual)):
+    <span class="kw">try</span>:
+        caso_de_uso = CrearCategoria(repo)
+        categoria = caso_de_uso.ejecutar(datos.nombre)
+        <span class="kw">return</span> CategoriaRespuesta(
+            id_categoria=categoria.id_categoria,
+            nombre=categoria.nombre
+        )
+    <span class="kw">except</span> ErrorDeValidacion <span class="kw">as</span> e:
+        <span class="kw">raise</span> HTTPException(status_code=<span class="nu">400</span>, detail=<span class="cls">str</span>(e))
+    <span class="kw">except</span> EntidadDuplicada <span class="kw">as</span> e:
+        <span class="kw">raise</span> HTTPException(status_code=<span class="nu">409</span>, detail=<span class="cls">str</span>(e))
+
+
+<span class="dc">@router.get</span>(<span class="st">"/"</span>, response_model=<span class="cls">list</span>[CategoriaRespuesta])
+<span class="kw">def</span> <span class="fn">listar</span>(repo=<span class="cls">Depends</span>(obtener_repo_categoria),
+           usuario=<span class="cls">Depends</span>(obtener_usuario_actual)):
+    caso_de_uso = ListarCategorias(repo)
+    categorias = caso_de_uso.ejecutar()
+    <span class="kw">return</span> [CategoriaRespuesta(
+        id_categoria=c.id_categoria, nombre=c.nombre
+    ) <span class="kw">for</span> c <span class="kw">in</span> categorias]
+
+
+<span class="dc">@router.get</span>(<span class="st">"/{id_categoria}"</span>, response_model=CategoriaRespuesta)
+<span class="kw">def</span> <span class="fn">obtener</span>(id_categoria: <span class="cls">int</span>,
+            repo=<span class="cls">Depends</span>(obtener_repo_categoria),
+            usuario=<span class="cls">Depends</span>(obtener_usuario_actual)):
+    <span class="kw">try</span>:
+        caso_de_uso = ObtenerCategoria(repo)
+        categoria = caso_de_uso.ejecutar(id_categoria)
+        <span class="kw">return</span> CategoriaRespuesta(
+            id_categoria=categoria.id_categoria,
+            nombre=categoria.nombre
+        )
+    <span class="kw">except</span> EntidadNoEncontrada <span class="kw">as</span> e:
+        <span class="kw">raise</span> HTTPException(status_code=<span class="nu">404</span>, detail=<span class="cls">str</span>(e))
+
+
+<span class="dc">@router.put</span>(<span class="st">"/{id_categoria}"</span>, response_model=CategoriaRespuesta)
+<span class="kw">def</span> <span class="fn">actualizar</span>(id_categoria: <span class="cls">int</span>, datos: CategoriaCrear,
+               repo=<span class="cls">Depends</span>(obtener_repo_categoria),
+               usuario=<span class="cls">Depends</span>(obtener_usuario_actual)):
+    <span class="kw">try</span>:
+        caso_de_uso = ActualizarCategoria(repo)
+        categoria = caso_de_uso.ejecutar(id_categoria, datos.nombre)
+        <span class="kw">return</span> CategoriaRespuesta(
+            id_categoria=categoria.id_categoria,
+            nombre=categoria.nombre
+        )
+    <span class="kw">except</span> EntidadNoEncontrada <span class="kw">as</span> e:
+        <span class="kw">raise</span> HTTPException(status_code=<span class="nu">404</span>, detail=<span class="cls">str</span>(e))
+    <span class="kw">except</span> ErrorDeValidacion <span class="kw">as</span> e:
+        <span class="kw">raise</span> HTTPException(status_code=<span class="nu">400</span>, detail=<span class="cls">str</span>(e))
+    <span class="kw">except</span> EntidadDuplicada <span class="kw">as</span> e:
+        <span class="kw">raise</span> HTTPException(status_code=<span class="nu">409</span>, detail=<span class="cls">str</span>(e))
+
+
+<span class="dc">@router.delete</span>(<span class="st">"/{id_categoria}"</span>, status_code=<span class="nu">204</span>)
+<span class="kw">def</span> <span class="fn">eliminar</span>(id_categoria: <span class="cls">int</span>,
+             repo=<span class="cls">Depends</span>(obtener_repo_categoria),
+             usuario=<span class="cls">Depends</span>(obtener_usuario_actual)):
+    <span class="kw">try</span>:
+        caso_de_uso = EliminarCategoria(repo)
+        caso_de_uso.ejecutar(id_categoria)
+    <span class="kw">except</span> EntidadNoEncontrada <span class="kw">as</span> e:
+        <span class="kw">raise</span> HTTPException(status_code=<span class="nu">404</span>, detail=<span class="cls">str</span>(e))</code></pre>
+  </div>
+
+  <div class="tab-content" id="api-esquemas">
+<pre><code><span class="cm"># api/esquemas.py</span>
+<span class="cm"># Los esquemas Pydantic definen la FORMA del JSON</span>
+<span class="cm"># que llega (Request) y el que sale (Response).</span>
+
+<span class="kw">from</span> pydantic <span class="kw">import</span> BaseModel
+
+
+<span class="kw">class</span> <span class="cls">CategoriaCrear</span>(BaseModel):
+    nombre: <span class="cls">str</span>
+
+
+<span class="kw">class</span> <span class="cls">CategoriaRespuesta</span>(BaseModel):
+    id_categoria: <span class="cls">int</span>
+    nombre: <span class="cls">str</span></code></pre>
+  </div>
+
+  <div class="tab-content" id="api-dep">
+<pre><code><span class="cm"># api/dependencias.py</span>
+<span class="cm"># FastAPI inyecta el resultado de estas funciones</span>
+<span class="cm"># en los endpoints usando Depends().</span>
+
+<span class="kw">from</span> infraestructura.repositorios.repositorio_categoria_mysql <span class="kw">import</span> RepositorioCategoriaMySQL
+<span class="kw">from</span> infraestructura.seguridad.jwt_servicio <span class="kw">import</span> verificar_token
+<span class="kw">from</span> fastapi <span class="kw">import</span> Depends, HTTPException, status
+<span class="kw">from</span> fastapi.security <span class="kw">import</span> HTTPBearer, HTTPAuthorizationCredentials
+<span class="kw">import</span> jwt
+
+
+<span class="kw">def</span> <span class="fn">obtener_repo_categoria</span>():
+    <span class="st">"""Crea una instancia del repositorio MySQL concreto."""</span>
+    <span class="kw">return</span> RepositorioCategoriaMySQL()
+
+
+esquema_seguridad = HTTPBearer()
+
+
+<span class="kw">def</span> <span class="fn">obtener_usuario_actual</span>(
+    credenciales: HTTPAuthorizationCredentials = <span class="cls">Depends</span>(esquema_seguridad),
+) -> <span class="cls">dict</span>:
+    <span class="st">"""Verifica el token JWT y devuelve los datos del usuario."""</span>
+    <span class="kw">try</span>:
+        payload = verificar_token(credenciales.credentials)
+        <span class="kw">return</span> payload
+    <span class="kw">except</span> jwt.ExpiredSignatureError:
+        <span class="kw">raise</span> HTTPException(
+            status_code=<span class="nu">401</span>, detail=<span class="st">"El token ha expirado."</span>,
+        )
+    <span class="kw">except</span> jwt.InvalidTokenError:
+        <span class="kw">raise</span> HTTPException(
+            status_code=<span class="nu">401</span>, detail=<span class="st">"Token inválido."</span>,
+        )</code></pre>
+  </div>
+</div>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 7 ════════════════════════════════════════════ -->
+<section id="sec7">
+<h2>7. Flujo de Datos — Las 5 Operaciones CRUD</h2>
+
+<p>Cada operación CRUD recorre las capas de arriba a abajo. Veamos el flujo exacto de cada una. Los colores indican la capa de origen:</p>
+
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+  <span class="tag tag-blue">🌐 API (HTTP)</span>
+  <span class="tag tag-green">📋 Aplicación (Caso de Uso)</span>
+  <span class="tag tag-purple">💎 Dominio (Entidad)</span>
+  <span class="tag tag-orange">🔧 Infraestructura (SQL)</span>
+  <span class="tag tag-red">🗄️ Base de Datos</span>
+</div>
+
+<details>
+<summary><span class="tag tag-green">POST</span> CREAR — Crear Categoría</summary>
+<div class="details-body">
+<p style="margin-bottom:12px;font-size:.85rem;color:var(--text-muted)">Esta es la operación más completa: recibe datos JSON, los valida, crea la entidad, la guarda en MySQL y retorna el ID generado.</p>
+<div class="flow">
+  <div class="flow-node api-n">🌐 POST /api/categorias/ — JSON: {"nombre": "Limpieza"}</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n">Pydantic valida: CategoriaCrear(nombre="Limpieza")</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n">Depends() inyecta RepositorioCategoriaMySQL</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">📋 CrearCategoria.ejecutar("Limpieza")</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node dom-n">💎 Categoria(nombre="Limpieza").validar()</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">🔧 repo.crear(categoria)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node db-n">MySQL: INSERT INTO categorias (nombre) VALUES ('Limpieza')</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">cursor.lastrowid → id_categoria = 7</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n">HTTP 201: {"id_categoria": 7, "nombre": "Limpieza"}</div>
+</div>
+</div>
+</details>
+
+<details>
+<summary><span class="tag tag-blue">GET</span> OBTENER — Obtener por ID</summary>
+<div class="details-body">
+<p style="margin-bottom:12px;font-size:.85rem;color:var(--text-muted)">Busca una categoría por su ID. Si no existe, lanza una excepción que se convierte en HTTP 404.</p>
+<div class="flow">
+  <div class="flow-node api-n">🌐 GET /api/categorias/3</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">📋 ObtenerCategoria.ejecutar(3)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">🔧 repo.obtener_por_id(3)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node db-n">MySQL: SELECT * FROM categorias WHERE id_categoria = 3</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node label" style="color:var(--accent-yellow)">¿fila es None?</div>
+  <div style="display:flex;gap:16px;align-items:flex-start;justify-content:center;margin-top:8px">
+    <div style="text-align:center">
+      <div class="flow-node app-n" style="font-size:.72rem;padding:6px 12px">SÍ → raise EntidadNoEncontrada</div>
+      <div style="font-size:.7rem;color:var(--text-muted);margin-top:4px">→ HTTP 404</div>
+    </div>
+    <div style="text-align:center">
+      <div class="flow-node app-n" style="font-size:.72rem;padding:6px 12px">NO → return Categoria()</div>
+      <div style="font-size:.7rem;color:var(--text-muted);margin-top:4px">→ HTTP 200</div>
+    </div>
+  </div>
+</div>
+</div>
+</details>
+
+<details>
+<summary><span class="tag tag-blue">GET</span> LISTAR — Listar Todas</summary>
+<div class="details-body">
+<p style="margin-bottom:12px;font-size:.85rem;color:var(--text-muted)">Obtiene todas las categorías de la base de datos y las retorna como un array JSON.</p>
+<div class="flow">
+  <div class="flow-node api-n">🌐 GET /api/categorias/</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">📋 ListarCategorias.ejecutar()</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">🔧 repo.obtener_todos()</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node db-n">MySQL: SELECT * FROM categorias ORDER BY id_categoria</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">Cursor.fetchall() → lista de diccionarios</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">Convierte cada fila en objeto Categoria</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n">HTTP 200: [{id:1, nombre:"Limpieza"}, ...]</div>
+</div>
+</div>
+</details>
+
+<details>
+<summary><span class="tag tag-orange">PUT</span> ACTUALIZAR — Actualizar Categoría</summary>
+<div class="details-body">
+<p style="margin-bottom:12px;font-size:.85rem;color:var(--text-muted)">Verifica que exista, valida los nuevos datos y ejecuta un UPDATE. Si el nuevo nombre ya existe en otra categoría, lanza EntidadDuplicada.</p>
+<div class="flow">
+  <div class="flow-node api-n">🌐 PUT /api/categorias/3 — JSON: {"nombre": "Higiene"}</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">📋 ActualizarCategoria.ejecutar(3, "Higiene")</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node dom-n">💎 PRIMERO: verificar que exista (obtener_por_id)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node db-n">MySQL: SELECT * FROM categorias WHERE id_categoria = 3</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node label" style="color:var(--accent-yellow)">¿Existe?</div>
+  <div style="display:flex;gap:16px;align-items:flex-start;justify-content:center;margin-top:8px">
+    <div style="text-align:center">
+      <div class="flow-node app-n" style="font-size:.72rem;padding:6px 12px">NO → raise EntidadNoEncontrada</div>
+      <div style="font-size:.7rem;color:var(--text-muted);margin-top:4px">→ HTTP 404</div>
+    </div>
+    <div style="text-align:center">
+      <div class="flow-node app-n" style="font-size:.72rem;padding:6px 12px">SÍ → validar + UPDATE</div>
+    </div>
+  </div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node dom-n">💎 Categoria(nombre="Higiene", id=3).validar()</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">🔧 repo.actualizar(categoria)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node db-n">MySQL: UPDATE categorias SET nombre='Higiene' WHERE id_categoria=3</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n">HTTP 200: {"id_categoria": 3, "nombre": "Higiene"}</div>
+</div>
+</div>
+</details>
+
+<details>
+<summary><span class="tag tag-red">DELETE</span> ELIMINAR — Eliminar Categoría</summary>
+<div class="details-body">
+<p style="margin-bottom:12px;font-size:.85rem;color:var(--text-muted)">Primero verifica que la categoría exista, luego la elimina permanentemente de la base de datos.</p>
+<div class="flow">
+  <div class="flow-node api-n">🌐 DELETE /api/categorias/3</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">📋 EliminarCategoria.ejecutar(3)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node dom-n">💎 PRIMERO: verificar que exista (obtener_por_id)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node db-n">MySQL: SELECT * FROM categorias WHERE id_categoria = 3</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node label" style="color:var(--accent-yellow)">¿Existe?</div>
+  <div style="display:flex;gap:16px;align-items:flex-start;justify-content:center;margin-top:8px">
+    <div style="text-align:center">
+      <div class="flow-node app-n" style="font-size:.72rem;padding:6px 12px">NO → raise EntidadNoEncontrada</div>
+      <div style="font-size:.7rem;color:var(--text-muted);margin-top:4px">→ HTTP 404</div>
+    </div>
+    <div style="text-align:center">
+      <div class="flow-node app-n" style="font-size:.72rem;padding:6px 12px">SÍ → eliminar</div>
+    </div>
+  </div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">🔧 repo.eliminar(3)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node db-n">MySQL: DELETE FROM categorias WHERE id_categoria = 3</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n">HTTP 204 (Sin Contenido)</div>
+</div>
+</div>
+</details>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 8 ════════════════════════════════════════════ -->
+<section id="sec8">
+<h2>8. Inyección de Dependencias — El Pegamento</h2>
+
+<p>La <strong>Inyección de Dependencias</strong> (DI) es el mecanismo que conecta las capas sin acoplarlas. En lugar de que cada clase cree sus propias dependencias, las recibe "inyectadas" desde fuera.</p>
+
+<p>En CRUDrugstore, la inyección de dependencias se implementa con el sistema <code>Depends()</code> de FastAPI, que es una de sus características más poderosas.</p>
+
+<h3>El problema que resuelve</h3>
+
+<p>Sin DI, cada endpoint tendría que crear su propio repositorio:</p>
+<pre><code><span class="cm"># MAL: Cada endpoint crea su propio repositorio</span>
+<span class="dc">@router.post</span>(<span class="st">"/"</span>)
+<span class="kw">def</span> <span class="fn">crear</span>(datos: CategoriaCrear):
+    repo = RepositorioCategoriaMySQL()  <span class="cm"># ← Acoplamiento directo</span>
+    caso = CrearCategoria(repo)
+    ...</code></pre>
+
+<p>Con DI, el repositorio se crea en un solo lugar y se reutiliza:</p>
+<pre><code><span class="cm"># BIEN: FastAPI inyecta el repositorio</span>
+<span class="dc">@router.post</span>(<span class="st">"/"</span>)
+<span class="kw">def</span> <span class="fn">crear</span>(datos: CategoriaCrear, repo=<span class="cls">Depends</span>(obtener_repo_categoria)):
+    caso = CrearCategoria(repo)  <span class="cm"># ← Sin acoplamiento</span>
+    ...</code></pre>
+
+<h3>Cómo funciona en FastAPI</h3>
+
+<div class="flow">
+  <div class="flow-node api-n">🌐 Endpoint: def crear(repo = Depends(obtener_repo_categoria))</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n">FastAPI llama a obtener_repo_categoria()</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n">obtener_repo_categoria() → return RepositorioCategoriaMySQL()</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">CrearCategoria(repo) — recibe la instancia concreta</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n">Pero CrearCategoria solo conoce RepositorioCategoria (interfaz)</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node dom-n">💎 El caso de uso NUNCA importa RepositorioCategoriaMySQL</div>
+</div>
+
+<h3>Código del "pegamento"</h3>
+
+<pre><code><span class="cm"># api/dependencias.py — La función que crea el objeto concreto</span>
+
+<span class="kw">def</span> <span class="fn">obtener_repo_categoria</span>():
+    <span class="st">"""Crea el repositorio MySQL concreto y lo devuelve."""</span>
+    <span class="kw">return</span> RepositorioCategoriaMySQL()
+
+<span class="cm"># En el endpoint, FastAPI lo inyecta automáticamente:</span>
+
+<span class="dc">@router.post</span>(<span class="st">"/"</span>)
+<span class="kw">def</span> <span class="fn">crear</span>(datos: CategoriaCrear,
+           repo=<span class="cls">Depends</span>(obtener_repo_categoria)):  <span class="cm"># ← ¡Inyectado!</span>
+    caso_de_uso = CrearCategoria(repo)
+    <span class="cm"># ...</span></code></pre>
+
+<div class="highlight success">
+  <strong>Principio de Inversión de Dependencias (DIP):</strong> La capa de Aplicación (interna) define la abstracción (<code>RepositorioCategoria</code>). La capa de API (externa) proporciona la implementación concreta (<code>RepositorioCategoriaMySQL</code>). Las dependencias apuntan hacia el centro.
+</div>
+
+<h3>¿Qué pasaría sin Inyección de Dependencias?</h3>
+
+<p>Sin DI, cada clase crearía sus propias dependencias internamente, lo que genera acoplamiento fuerte y dificulta los tests. Veamos la diferencia:</p>
+
+<pre><code><span class="cm"># MAL: El caso de uso crea su propio repositorio</span>
+<span class="kw">class</span> <span class="cls">CrearCategoria</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>):
+        <span class="bi">self</span>.repositorio = RepositorioCategoriaMySQL()  <span class="cm"># ¡Acoplamiento!</span>
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>, nombre):
+        <span class="cm"># ...</span>
+
+<span class="cm"># Problemas:</span>
+<span class="cm"># 1. No se puede testear sin MySQL</span>
+<span class="cm"># 2. No se puede cambiar la implementación</span>
+<span class="cm"># 3. El dominio depende de infraestructura</span>
+
+<span class="cm"># BIEN: Recibe la dependencia de afuera</span>
+<span class="kw">class</span> <span class="cls">CrearCategoria</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, repositorio: RepositorioCategoria):  <span class="cm"># Inyección</span>
+        <span class="bi">self</span>.repositorio = repositorio
+
+    <span class="kw">def</span> <span class="fn">ejecutar</span>(<span class="bi">self</span>, nombre):
+        <span class="cm"># ...</span></code></pre>
+
+<p>Con inyección de dependencias, el mismo caso de usa funciona con MySQL, PostgreSQL, un mock de tests, o incluso un archivo CSV. La decisión de qué implementación usar se toma <strong>una sola vez</strong>, en <code>api/dependencias.py</code>.</p>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 9 ════════════════════════════════════════════ -->
+<section id="sec9">
+<h2>9. Principios SOLID Aplicados</h2>
+
+<div class="solid-grid">
+  <div class="solid-card">
+    <div class="letter">S</div>
+    <h4>Single Responsibility</h4>
+    <p>Cada clase tiene UNA sola responsabilidad:</p>
+    <code><span class="tag tag-purple">Categoria</span> → define la entidad</code><br>
+    <code><span class="tag tag-orange">RepositorioMySQL</span> → ejecuta SQL</code><br>
+    <code><span class="tag tag-green">CrearCategoria</span> → orquesta el caso de uso</code><br>
+    <code><span class="tag tag-blue">rutas_categorias</span> → maneja HTTP</code><br>
+    <p style="margin-top:8px;font-size:.72rem;color:var(--text-muted)">Si Categoria cambiara la regla de validación, solo se modifica un archivo.</p>
+  </div>
+
+  <div class="solid-card">
+    <div class="letter">O</div>
+    <h4>Open/Closed</h4>
+    <p>Abierto para extender, cerrado para modificar. Para agregar la entidad "Proveedor", se crean nuevos archivos <strong>sin tocar</strong> los de Categoría:</p>
+    <code><span class="tag tag-purple">+ proveedor.py</span></code><br>
+    <code><span class="tag tag-orange">+ repositorio_proveedor_mysql.py</span></code><br>
+    <code><span class="tag tag-green">+ crear_proveedor.py</span></code><br>
+    <p style="margin-top:8px;font-size:.72rem;color:var(--text-muted)">El código existente no se modifica, solo se extiende.</p>
+  </div>
+
+  <div class="solid-card">
+    <div class="letter">L</div>
+    <h4>Liskov Substitution</h4>
+    <p><code>RepositorioCategoriaMySQL</code> puede reemplazar a <code>RepositorioCategoria</code> en cualquier lugar sin romper el programa. El caso de uso no nota la diferencia. Esto es posible porque la interfaz ABC define el contrato y la implementación concreta lo cumple.</p>
+    <code>CrearCategoria(<span class="fn">repo_mysql</span>)  ✓</code><br>
+    <code>CrearCategoria(<span class="fn">repo_postgres</span>)  ✓</code><br>
+    <code>CrearCategoria(<span class="fn">repo_mock</span>)  ✓</code><br>
+    <p style="margin-top:8px;font-size:.72rem;color:var(--text-muted)">Cualquier implementación de la interfaz funciona.</p>
+  </div>
+
+  <div class="solid-card">
+    <div class="letter">I</div>
+    <h4>Interface Segregation</h4>
+    <p>Cada interfaz de repositorio es pequeña y enfocada. <code>RepositorioCategoria</code> solo tiene los 5 métodos CRUD de categorías — no tiene métodos de productos, usuarios, etc.</p>
+    <code><span class="kw">crear</span>, <span class="kw">obtener_por_id</span>, <span class="kw">obtener_todos</span></code><br>
+    <code><span class="kw">actualizar</span>, <span class="kw">eliminar</span></code><br>
+    <p style="margin-top:8px;font-size:.72rem;color:var(--text-muted)">No obliga a implementar métodos innecesarios.</p>
+  </div>
+
+  <div class="solid-card">
+    <div class="letter">D</div>
+    <h4>Dependency Inversion</h4>
+    <p>El dominio (núcleo) define las interfaces. Las capas externas las implementan. Las dependencias apuntan <strong>hacia adentro</strong>.</p>
+    <code><span class="cm">dominio</span> define → <span class="kw">RepositorioCategoria</span> (ABC)</code><br>
+    <code><span class="cm">infraestr.</span> implementa → <span class="fn">RepositorioCategoriaMySQL</span></code><br>
+    <code><span class="cm">aplicación</span> usa → solo la interfaz ABC</code><br>
+    <p style="margin-top:8px;font-size:.72rem;color:var(--text-muted)">El núcleo nunca depende de los detalles externos.</p>
+  </div>
+</div>
+
+<h3>Cómo se conectan los principios en nuestro proyecto</h3>
+
+<div class="card" style="padding:16px 20px">
+  <p style="font-size:.85rem;margin-bottom:8px">Cuando <code>CrearCategoria</code> recibe <code>RepositorioCategoria</code> (interfaz ABC) en su constructor:</p>
+  <ul style="margin-left:20px;font-size:.82rem;color:var(--text-muted)">
+    <li><strong>S</strong> — Solo crea y valida categorías, nada más</li>
+    <li><strong>O</strong> — Para agregar "Proveedor", creamos nueva clase sin modificar CrearCategoria</li>
+    <li><strong>L</strong> — Cualquier implementación de la interfaz funciona</li>
+    <li><strong>I</strong> — Solo los 5 métodos CRUD, nothing else</li>
+    <li><strong>D</strong> — Depende de la abstracción (ABC), no del MySQL concreto</li>
+  </ul>
+</div>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 10 ════════════════════════════════════════════ -->
+<section id="sec10">
+<h2>10. Migración MySQL → PostgreSQL</h2>
+
+<p>Gracias a la Clean Architecture, migrar de MySQL a PostgreSQL <strong>solo requiere cambios en la capa de Infraestructura</strong>. Las capas Dominio, Aplicación y API quedan intactas.</p>
+
+<h3>Comparación visual: qué cambia y qué no</h3>
+
+<div class="card-grid">
+  <div class="mini-card" style="border-color:var(--accent-green)">
+    <div class="icon">✅</div>
+    <h4 style="color:var(--accent-green)">NO CAMBIA</h4>
+    <p><span class="tag tag-purple">dominio/</span><br><span class="tag tag-green">aplicacion/</span><br><span class="tag tag-blue">api/</span></p>
+  </div>
+  <div class="mini-card" style="border-color:var(--accent-orange)">
+    <div class="icon">🔄</div>
+    <h4 style="color:var(--accent-orange)">SÍ CAMBIA</h4>
+    <p><span class="tag tag-orange">infraestructura/</span><br>Solo 2 archivos para Categoría</p>
+  </div>
+</div>
+
+<h3>Diffs de código</h3>
+
+<details>
+<summary>conexion.py: pymysql → psycopg2</summary>
+<div class="details-body">
+<p style="margin-bottom:10px;font-size:.85rem;color:var(--text-muted)">El archivo de conexión es el punto de partida. Cambia la librería y los parámetros de conexión.</p>
+<pre><code><span class="cm"># ANTES (MySQL)</span>
+<span class="kw">import</span> pymysql
+<span class="kw">from</span> pymysql.cursors <span class="kw">import</span> DictCursor
+
+<span class="kw">def</span> <span class="fn">obtener_conexion</span>():
+    <span class="kw">return</span> pymysql.connect(
+        host=os.getenv(<span class="st">'DB_HOST'</span>, <span class="st">'localhost'</span>),
+        port=<span class="cls">int</span>(os.getenv(<span class="st">'DB_PORT'</span>, <span class="nu">3306</span>)),
+        user=os.getenv(<span class="st">'DB_USUARIO'</span>, <span class="st">'root'</span>),
+        password=os.getenv(<span class="st">'DB_PASSWORD'</span>, <span class="st">''</span>),
+        database=os.getenv(<span class="st">'DB_NOMBRE'</span>, <span class="st">'drugstore'</span>),
+        cursorclass=DictCursor,
+        autocommit=<span class="kw">True</span>,
+    )
+
+<span class="cm"># DESPUÉS (PostgreSQL)</span>
+<span class="kw">import</span> psycopg2
+<span class="kw">import</span> psycopg2.extras
+
+<span class="kw">def</span> <span class="fn">obtener_conexion</span>():
+    <span class="kw">return</span> psycopg2.connect(
+        host=os.getenv(<span class="st">'DB_HOST'</span>, <span class="st">'localhost'</span>),
+        port=os.getenv(<span class="st">'DB_PORT'</span>, <span class="nu">5432</span>),
+        user=os.getenv(<span class="st">'DB_USUARIO'</span>, <span class="st">'postgres'</span>),
+        password=os.getenv(<span class="st">'DB_PASSWORD'</span>, <span class="st">''</span>),
+        dbname=os.getenv(<span class="st">'DB_NOMBRE'</span>, <span class="st">'drugstore'</span>),
+    )
+
+<span class="cm"># Para obtener cursors con diccionarios en PostgreSQL:</span>
+<span class="kw">def</span> <span class="fn">obtener_cursor</span>(conexion):
+    <span class="kw">return</span> conexion.cursor(cursor_factory=psycopg2.extras.RealDictCursor)</code></pre>
+</div>
+</details>
+
+<details>
+<summary>repositorio_categoria_mysql.py → repositorio_categoria_postgres.py</summary>
+<div class="details-body">
+<p style="margin-bottom:10px;font-size:.85rem;color:var(--text-muted)">Los cambios principales en cada repositorio son: cómo obtener el ID tras INSERT, cómo detectar duplicados, y cómo crear el cursor.</p>
+<pre><code><span class="cm"># CAMBIOS ESPECÍFICOS:</span>
+
+<span class="cm"># 1. INSERT: lastrowid → RETURNING</span>
+<span class="diff-del"><span class="cm"># ANTES (MySQL):</span></span>
+<span class="diff-del">sql = <span class="st">"INSERT INTO categorias (nombre) VALUES (%s)"</span></span>
+<span class="diff-del">cursor.execute(sql, (categoria.nombre,))</span>
+<span class="diff-del">categoria.id_categoria = cursor.lastrowid</span>
+
+<span class="diff-add"><span class="cm"># DESPUÉS (PostgreSQL):</span></span>
+<span class="diff-add">sql = <span class="st">"INSERT INTO categorias (nombre) VALUES (%s) RETURNING id_categoria"</span></span>
+<span class="diff-add">cursor.execute(sql, (categoria.nombre,))</span>
+<span class="diff-add">categoria.id_categoria = cursor.fetchone()[0]</span>
+
+<span class="cm"># 2. Detección de duplicados</span>
+<span class="diff-del"><span class="cm"># ANTES:</span> if 'Duplicate' in str(e):</span>
+
+<span class="diff-add"><span class="cm"># DESPUÉS:</span> import psycopg2.errors</span>
+<span class="diff-add">if isinstance(e, psycopg2.errors.UniqueViolation):</span>
+
+<span class="cm"># 3. DictCursor → RealDictCursor</span>
+<span class="diff-del"><span class="cm"># ANTES:</span> from pymysql.cursors import DictCursor</span>
+
+<span class="diff-add"><span class="cm"># DESPUÉS:</span> from psycopg2.extras import RealDictCursor</span>
+<span class="diff-add"><span class="cm"># (usar cursor_factory=RealDictCursor al crear cursor)</span></span>
+
+<span class="cm"># 4. Los SELECT, UPDATE y DELETE son casi idénticos</span>
+<span class="cm"># PostgreSQL y MySQL usan el mismo SQL estándar para estas operaciones</span></code></pre>
+</div>
+</details>
+
+<h3>Tabla de todos los puntos de cambio</h3>
+
+<table class="cmp-table">
+  <thead><tr><th>#</th><th>Archivo</th><th>Cambio</th><th>Detalle</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>conexion.py</code></td><td class="changed">pymysql → psycopg2</td><td>Librería de conexión</td></tr>
+    <tr><td>2</td><td><code>conexion.py</code></td><td class="changed">DictCursor → RealDictCursor</td><td>Cursores con diccionarios</td></tr>
+    <tr><td>3</td><td><code>conexion.py</code></td><td class="changed">port=3306 → port=5432</td><td>Puerto por defecto</td></tr>
+    <tr><td>4</td><td><code>conexion.py</code></td><td class="changed">database= → dbname=</td><td>Nombre del parámetro</td></tr>
+    <tr><td>5</td><td><code>repositorio_*.py</code></td><td class="changed">lastrowid → RETURNING</td><td>Obtener ID tras INSERT</td></tr>
+    <tr><td>6</td><td><code>repositorio_*.py</code></td><td class="changed">%s placeholders</td><td>Mismo syntax, sin cambio</td></tr>
+    <tr><td>7</td><td><code>repositorio_*.py</code></td><td class="changed">Duplicate → UniqueViolation</td><td>Detección de duplicados</td></tr>
+    <tr><td>8</td><td><code>repositorio_*.py</code></td><td class="changed">cursor class</td><td>Ajustar factory de cursor</td></tr>
+    <tr><td>9-14</td><td>6 repositorios</td><td class="changed">Mismos 4 cambios</td><td>Cada repo MySQL → Postgres</td></tr>
+    <tr><td>15</td><td><code>requirements.txt</code></td><td class="changed">pymysql → psycopg2</td><td>Dependencia</td></tr>
+    <tr><td>16-26</td><td>Otros repos</td><td class="changed">Mismos patrones</td><td>Repetir por cada entidad</td></tr>
+  </tbody>
+</table>
+
+<div class="highlight success">
+  <strong>Resultado:</strong> Archivos que <strong>NO se tocan</strong>: todos en <code>dominio/</code>, <code>aplicacion/</code>, y <code>api/</code>. Solo cambian archivos en <code>infraestructura/</code>.
+</div>
+
+<h3>Script de verificación post-migración</h3>
+
+<p>Después de migrar, podés verificar que nada se rompió ejecutando estos checks:</p>
+
+<pre><code><span class="cm"># 1. Verificar que dominio no tiene imports de infraestructura</span>
+$ grep -r <span class="st">"infraestructura"</span> dominio/
+<span class="cm"># Resultado esperado: NADA (0 archivos)</span>
+
+<span class="cm"># 2. Verificar que la API solo importa de dependencias.py</span>
+$ grep -r <span class="st">"pymysql"</span> api/
+<span class="cm"># Resultado esperado: NADA (0 archivos)</span>
+
+<span class="cm"># 3. Verificar que los casos de uso no importan MySQL</span>
+$ grep -r <span class="st">"pymysql"</span> aplicacion/
+<span class="cm"># Resultado esperado: NADA (0 archivos)</span>
+
+<span class="cm"># 4. Verificar que infraestructura SÍ tiene psycopg2</span>
+$ grep -r <span class="st">"psycopg2"</span> infraestructura/
+<span class="cm"># Resultado esperado: archivos de repositorios y conexion</span></code></pre>
+
+<p style="margin-top:12px;font-size:.85rem">Si algún grep da un resultado inesperado, significa que hay una dependencia cruzada que necesita corregirse.</p>
+
+<h3>Consejos para la migración</h3>
+
+<div class="card-grid">
+  <div class="mini-card">
+    <h4>1. Empezar por conexion.py</h4>
+    <p>Cambiar la librería y los parámetros de conexión primero</p>
+  </div>
+  <div class="mini-card">
+    <h4>2. Un repo a la vez</h4>
+    <p>Migrar cada repositorio individualmente y probar</p>
+  </div>
+  <div class="mini-card">
+    <h4>3. Tests de integración</h4>
+    <p>Ejecutar los tests después de cada cambio</p>
+  </div>
+  <div class="mini-card">
+    <h4>4. No tocar otras capas</h4>
+    <p>Si algo de dominio/aplicación/api cambió, hay un error de diseño</p>
+  </div>
+</div>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 11 ════════════════════════════════════════════ -->
+<section id="sec11">
+<h2>11. Testabilidad</h2>
+
+<p>La Clean Architecture permite testear cada capa de forma <strong>aislada</strong>. Como los casos de uso dependen de una interfaz (no de MySQL), podemos crear un <strong>mock</strong> del repositorio para testear sin base de datos.</p>
+
+<p>Esto es un beneficio enorme: los tests de la capa de Aplicación son rápidos (milisegundos), determinísticos (no dependen de datos en la BD) y no necesitan infraestructura externa.</p>
+
+<h3>Ejemplo: Test unitario de CrearCategoria</h3>
+
+<pre><code><span class="cm"># tests/test_crear_categoria.py</span>
+
+<span class="kw">from</span> unittest.mock <span class="kw">import</span> MagicMock
+<span class="kw">from</span> aplicacion.casos_de_uso.categorias.crear_categoria <span class="kw">import</span> CrearCategoria
+<span class="kw">from</span> dominio.entidades.categoria <span class="kw">import</span> Categoria
+
+
+<span class="kw">def</span> <span class="fn">test_crear_categoria_exitosa</span>():
+    <span class="st">"""Test: crear una categoría válida retorna la categoría con ID."""</span>
+
+    <span class="cm"># 1. Crear un mock del repositorio (no hay MySQL)</span>
+    repo_mock = MagicMock()
+
+    <span class="cm"># 2. Configurar el mock: cuando llamen crear(), devolver una categoría</span>
+    <span class="kw">def</span> <span class="fn">simular_crear</span>(categoria):
+        categoria.id_categoria = <span class="nu">1</span>  <span class="cm"># Simula el lastrowid de MySQL</span>
+        <span class="kw">return</span> categoria
+
+    repo_mock.crear.side_effect = simular_crear
+
+    <span class="cm"># 3. Crear el caso de uso con el mock</span>
+    caso_uso = CrearCategoria(repo_mock)
+
+    <span class="cm"># 4. Ejecutar</span>
+    resultado = caso_uso.ejecutar(<span class="st">"Limpieza"</span>)
+
+    <span class="cm"># 5. Verificar</span>
+    <span class="kw">assert</span> resultado.nombre == <span class="st">"Limpieza"</span>
+    <span class="kw">assert</span> resultado.id_categoria == <span class="nu">1</span>
+    repo_mock.crear.assert_called_once()
+
+
+<span class="kw">def</span> <span class="fn">test_crear_categoria_nombre_vacio_falla</span>():
+    <span class="st">"""Test: nombre vacío lanza ErrorDeValidacion."""</span>
+
+    repo_mock = MagicMock()
+    caso_uso = CrearCategoria(repo_mock)
+
+    <span class="kw">import</span> pytest
+    <span class="kw">from</span> dominio.excepciones <span class="kw">import</span> ErrorDeValidacion
+
+    <span class="kw">with</span> pytest.raises(ErrorDeValidacion):
+        caso_uso.ejecutar(<span class="st">""</span>)  <span class="cm"># Nombre vacío</span>
+
+    <span class="cm"># El repo NUNCA fue llamado (fallo antes de llegar a la BD)</span>
+    repo_mock.crear.assert_not_called()</code></pre>
+
+<h3>Qué testear en cada capa</h3>
+
+<table class="cmp-table">
+  <thead><tr><th>Capa</th><th>Qué testear</th><th>Herramienta</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag tag-purple">Dominio</span></td><td>Validaciones, reglas de negocio, excepciones</td><td>Tests unitarios directos</td></tr>
+    <tr><td><span class="tag tag-green">Aplicación</span></td><td>Casos de uso con repositorios mockeados</td><td>unittest.mock / MagicMock</td></tr>
+    <tr><td><span class="tag tag-blue">API</span></td><td>Endpoints HTTP, status codes, request/response</td><td>TestClient de FastAPI</td></tr>
+    <tr><td><span class="tag tag-orange">Infraestr.</span></td><td>Conexión real a BD, queries SQL</td><td>Tests de integración con BD de prueba</td></tr>
+  </tbody>
+</table>
+
+<h3>Ejemplo: Test de integración de API</h3>
+
+<pre><code><span class="cm"># tests/test_api_categorias.py</span>
+
+<span class="kw">from</span> fastapi.testclient <span class="kw">import</span> TestClient
+<span class="kw">from</span> main <span class="kw">import</span> app
+
+client = TestClient(app)
+
+<span class="kw">def</span> <span class="fn">test_crear_categoria</span>():
+    <span class="st">"""Test: POST /api/categorias/ crea una categoría."""</span>
+    respuesta = client.post(
+        <span class="st">"/api/categorias/"</span>,
+        json={<span class="st">"nombre"</span>: <span class="st">"Test Category"</span>},
+        headers={<span class="st">"Authorization"</span>: <span class="st">"Bearer &lt;token&gt;"</span>}
+    )
+    <span class="kw">assert</span> respuesta.status_code == <span class="nu">201</span>
+    <span class="kw">assert</span> respuesta.json()[<span class="st">"nombre"</span>] == <span class="st">"Test Category"</span>
+    <span class="kw">assert</span> <span class="st">"id_categoria"</span> <span class="kw">in</span> respuesta.json()
+
+<span class="kw">def</span> <span class="fn">test_obtener_categoria_no_existe</span>():
+    <span class="st">"""Test: GET /api/categorias/99999 retorna 404."""</span>
+    respuesta = client.get(
+        <span class="st">"/api/categorias/99999"</span>,
+        headers={<span class="st">"Authorization"</span>: <span class="st">"Bearer &lt;token&gt;"</span>}
+    )
+    <span class="kw">assert</span> respuesta.status_code == <span class="nu">404</span></code></pre>
+
+<h3>Resumen de testabilidad por capa</h3>
+
+<div class="card-grid">
+  <div class="mini-card" style="border-top:3px solid var(--accent-purple)">
+    <h4>Dominio</h4>
+    <p>Tests puros, sin mocks. Velocísimos.</p>
+  </div>
+  <div class="mini-card" style="border-top:3px solid var(--accent-green)">
+    <h4>Aplicación</h4>
+    <p>Mock del repositorio. Aislados de la BD.</p>
+  </div>
+  <div class="mini-card" style="border-top:3px solid var(--accent-blue)">
+    <h4>API</h4>
+    <p>TestClient de FastAPI. Tests de endpoint.</p>
+  </div>
+  <div class="mini-card" style="border-top:3px solid var(--accent-orange)">
+    <h4>Infraestructura</h4>
+    <p>BD de prueba. Tests de integración.</p>
+  </div>
+</div>
+</section>
+
+<!-- ════════════════════════════════════════════ SECCIÓN 12 ════════════════════════════════════════════ -->
+<section id="sec12">
+<h2>12. Resumen y Buenas Prácticas</h2>
+
+<h3>Ideas clave para recordar</h3>
+
+<p>Estos son los 5 principios fundamentales que debés recordar cuando trabajes con Clean Architecture:</p>
+
+<div class="card-grid">
+  <div class="mini-card"><div class="icon">💎</div><h4>El Dominio es sagrado</h4><p>Nunca importa de fuera. Define entidades, interfaces y reglas de negocio.</p></div>
+  <div class="mini-card"><div class="icon">🔄</div><h4>Las dependencias van hacia adentro</h4><p>API → Aplicación → Dominio. Nunca al revés.</p></div>
+  <div class="mini-card"><div class="icon">🔌</div><h4>Depende de abstracciones</h4><p>Los casos de uso reciben interfaces, no implementaciones concretas.</p></div>
+  <div class="mini-card"><div class="icon">📦</div><h4>Un caso de uso = una operación</h4><p>CrearCategoria, ObtenerCategoria, etc. Clases pequeñas y enfocadas.</p></div>
+</div>
+
+<h3>Anti-patrones a evitar</h3>
+
+<details>
+<summary><span class="tag tag-red">❌</span> Lógica de negocio en los endpoints</summary>
+<div class="details-body">
+<p style="margin-bottom:10px;font-size:.85rem;color:var(--text-muted)">El error más común: poner la lógica de validación y acceso a datos directamente en los endpoints de FastAPI.</p>
+<pre><code><span class="cm"># MAL: Validar y crear directamente en el endpoint</span>
+<span class="dc">@router.post</span>(<span class="st">"/"</span>)
+<span class="kw">def</span> <span class="fn">crear</span>(datos: CategoriaCrear, repo=<span class="cls">Depends</span>(obtener_repo_categoria)):
+    <span class="kw">if not</span> datos.nombre:  <span class="cm"># ← Lógica de negocio en la API</span>
+        <span class="kw">raise</span> HTTPException(<span class="nu">400</span>)
+    sql = <span class="st">"INSERT INTO categorias..."</span>  <span class="cm"># ← SQL en la API</span>
+    <span class="cm"># ... esto rompe la separación de capas</span>
+
+<span class="cm"># BIEN: Delegar al caso de uso</span>
+<span class="dc">@router.post</span>(<span class="st">"/"</span>)
+<span class="kw">def</span> <span class="fn">crear</span>(datos: CategoriaCrear, repo=<span class="cls">Depends</span>(obtener_repo_categoria)):
+    caso = CrearCategoria(repo)
+    cat = caso.ejecutar(datos.nombre)
+    <span class="kw">return</span> cat</code></pre>
+<p style="margin-top:10px;font-size:.82rem;color:var(--accent-green)">El endpoint solo debe: recibir JSON → llamar caso de uso → devolver respuesta.</p>
+</div>
+</details>
+
+<details>
+<summary><span class="tag tag-red">❌</span> Importar infraestructura desde dominio</summary>
+<div class="details-body">
+<p style="margin-bottom:10px;font-size:.85rem;color:var(--text-muted)">Si el dominio importa de infraestructura, las dependencias van en la dirección incorrecta.</p>
+<pre><code><span class="cm"># MAL: El dominio importa de infraestructura</span>
+<span class="kw">from</span> infraestructura.basedatos.conexion <span class="kw">import</span> obtener_conexion  <span class="cm"># ¡NO!</span>
+
+<span class="cm"># BIEN: El dominio solo define la interfaz</span>
+<span class="kw">from</span> abc <span class="kw">import</span> ABC, abstractmethod
+
+<span class="kw">class</span> <span class="cls">RepositorioCategoria</span>(ABC):
+    <span class="dc">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">crear</span>(<span class="bi">self</span>, categoria): ...</code></pre>
+<p style="margin-top:10px;font-size:.82rem;color:var(--accent-green)">El dominio define QUÉ se puede hacer, la infraestructura define CÓMO se hace.</p>
+</div>
+</details>
+
+<details>
+<summary><span class="tag tag-red">❌</span> Casos de uso con más de una responsabilidad</summary>
+<div class="details-body">
+<p style="margin-bottom:10px;font-size:.85rem;color:var(--text-muted)">Un solo caso de uso que hace todo es difícil de mantener y testear.</p>
+<pre><code><span class="cm"># MAL: Un caso de uso que hace todo</span>
+<span class="kw">class</span> <span class="cls">GestionarCategorias</span>:
+    <span class="kw">def</span> <span class="fn">crear</span>(...): ...
+    <span class="kw">def</span> <span class="fn">obtener</span>(...): ...
+    <span class="kw">def</span> <span class="fn">listar</span>(...): ...
+    <span class="kw">def</span> <span class="fn">actualizar</span>(...): ...
+    <span class="kw">def</span> <span class="fn">eliminar</span>(...): ...
+
+<span class="cm"># BIEN: Una clase por operación</span>
+<span class="kw">class</span> <span class="cls">CrearCategoria</span>: ...
+<span class="kw">class</span> <span class="cls">ObtenerCategoria</span>: ...
+<span class="kw">class</span> <span class="cls">ListarCategorias</span>: ...
+<span class="kw">class</span> <span class="cls">ActualizarCategoria</span>: ...
+<span class="kw">class</span> <span class="cls">EliminarCategoria</span>: ...</code></pre>
+<p style="margin-top:10px;font-size:.82rem;color:var(--accent-green)">Un caso de uso = una operación = una clase = un test.</p>
+</div>
+</details>
+
+<details>
+<summary><span class="tag tag-red">❌</span> Esquemas Pydantic como entidades de dominio</summary>
+<div class="details-body">
+<p style="margin-bottom:10px;font-size:.85rem;color:var(--text-muted)">Los esquemas Pydantic son para HTTP, las entidades del dominio son para la lógica de negocio.</p>
+<pre><code><span class="cm"># MAL: Usar Pydantic como entidad</span>
+<span class="kw">from</span> pydantic <span class="kw">import</span> BaseModel
+
+<span class="kw">class</span> <span class="cls">Categoria</span>(BaseModel):  <span class="cm"># ¡Esto es un esquema HTTP!</span>
+    id_categoria: <span class="cls">int</span>
+    nombre: <span class="cls">str</span>
+
+<span class="cm"># BIEN: Entidad independiente de HTTP</span>
+<span class="kw">class</span> <span class="cls">Categoria</span>:  <span class="cm"># Clase Python pura</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="bi">self</span>, nombre, id_categoria=<span class="kw">None</span>):
+        <span class="bi">self</span>.nombre = nombre
+        <span class="bi">self</span>.id_categoria = id_categoria
+
+    <span class="kw">def</span> <span class="fn">validar</span>(<span class="bi">self</span>): ...</code></pre>
+<p style="margin-top:10px;font-size:.82rem;color:var(--accent-green)">La entidad del dominio no depende de ninguna librería externa.</p>
+</div>
+</details>
+
+<h3>Cómo agregar una nueva entidad (ej: Proveedor)</h3>
+
+<p>Seguir estos 6 pasos te garantiza que la nueva entidad respeta la arquitectura y se integra correctamente con el resto del sistema. Cada paso corresponde a una capa distinta:</p>
+
+<div class="layer-diagram" style="gap:8px">
+  <div class="flow-node dom-n" style="min-width:360px">1️⃣ dominio/entidades/proveedor.py → class Proveedor</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node dom-n" style="min-width:360px">2️⃣ dominio/repositorios/repositorio_proveedor.py → class ABC</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node inf-n" style="min-width:360px">3️⃣ infraestructura/repositorios/repositorio_proveedor_mysql.py</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n" style="min-width:360px">4️⃣ aplicacion/casos_de_uso/proveedores/ → 5 clases CRUD</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node api-n" style="min-width:360px">5️⃣ api/rutas/rutas_proveedores.py + esquemas + dependencias</div>
+  <div class="flow-arrow"></div>
+  <div class="flow-node app-n" style="min-width:360px;border-style:dashed">6️⃣ Registrar router en main.py con prefix="/api"</div>
+</div>
+
+<h3>Mapa de dependencias completo</h3>
+
+<p>Este diagrama muestra cómo se conectan todas las piezas del sistema. Las líneas sólidas indican dependencias directas, las líneas punteadas indican implementación:</p>
+
+<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px;margin:16px 0">
+<svg viewBox="0 0 700 420" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;display:block;margin:0 auto">
+  <!-- Boxes -->
+  <rect x="20" y="20" width="160" height="60" rx="8" fill="rgba(74,158,255,.15)" stroke="#4a9eff" stroke-width="2"/>
+  <text x="100" y="48" text-anchor="middle" fill="#4a9eff" font-size="12" font-weight="bold">🌐 API</text>
+  <text x="100" y="66" text-anchor="middle" fill="#8888a0" font-size="10">Rutas + Esquemas</text>
+
+  <rect x="270" y="20" width="160" height="60" rx="8" fill="rgba(74,222,128,.15)" stroke="#4ade80" stroke-width="2"/>
+  <text x="350" y="48" text-anchor="middle" fill="#4ade80" font-size="12" font-weight="bold">📋 Aplicación</text>
+  <text x="350" y="66" text-anchor="middle" fill="#8888a0" font-size="10">Casos de Uso</text>
+
+  <rect x="520" y="20" width="160" height="60" rx="8" fill="rgba(251,146,60,.15)" stroke="#fb923c" stroke-width="2"/>
+  <text x="600" y="48" text-anchor="middle" fill="#fb923c" font-size="12" font-weight="bold">🔧 Infraestructura</text>
+  <text x="600" y="66" text-anchor="middle" fill="#8888a0" font-size="10">MySQL + Repos</text>
+
+  <rect x="270" y="160" width="160" height="60" rx="8" fill="rgba(167,139,250,.15)" stroke="#a78bfa" stroke-width="2"/>
+  <text x="350" y="188" text-anchor="middle" fill="#a78bfa" font-size="12" font-weight="bold">💎 Dominio</text>
+  <text x="350" y="206" text-anchor="middle" fill="#8888a0" font-size="10">Entidad + ABC</text>
+
+  <!-- Arrows -->
+  <line x1="180" y1="50" x2="270" y2="50" stroke="#4a9eff" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <line x1="430" y1="50" x2="520" y2="50" stroke="#fb923c" stroke-width="2" marker-end="url(#arrow-orange)"/>
+  <line x1="350" y1="80" x2="350" y2="160" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="520" y1="80" x2="430" y2="160" stroke="#fb923c" stroke-width="2" marker-end="url(#arrow-orange2)" stroke-dasharray="6"/>
+
+  <!-- Dependencies label -->
+  <text x="350" y="130" text-anchor="middle" fill="#facc15" font-size="11" font-weight="bold">Depende de (interfaz)</text>
+  <text x="475" y="115" text-anchor="middle" fill="#fb923c" font-size="10">Implementa</text>
+  <text x="225" y="40" text-anchor="middle" fill="#4a9eff" font-size="10">usa</text>
+  <text x="475" y="40" text-anchor="middle" fill="#fb923c" font-size="10">provee</text>
+
+  <!-- Arrow markers -->
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a9eff"/></marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4ade80"/></marker>
+    <marker id="arrow-orange" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#fb923c"/></marker>
+    <marker id="arrow-orange2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#fb923c"/></marker>
+  </defs>
+
+  <!-- MySQL -->
+  <rect x="520" y="160" width="160" height="60" rx="8" fill="rgba(248,113,113,.15)" stroke="#f87171" stroke-width="2"/>
+  <text x="600" y="188" text-anchor="middle" fill="#f87171" font-size="12" font-weight="bold">🗄️ MySQL</text>
+  <text x="600" y="206" text-anchor="middle" fill="#8888a0" font-size="10">Base de Datos</text>
+
+  <line x1="600" y1="80" x2="600" y2="160" stroke="#f87171" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <text x="630" y="125" fill="#f87171" font-size="10">conecta</text>
+  <defs><marker id="arrow-red" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f87171"/></marker></defs>
+
+  <!-- Main.py -->
+  <rect x="20" y="160" width="160" height="60" rx="8" fill="rgba(34,211,238,.15)" stroke="#22d3ee" stroke-width="2"/>
+  <text x="100" y="188" text-anchor="middle" fill="#22d3ee" font-size="12" font-weight="bold">🚀 main.py</text>
+  <text x="100" y="206" text-anchor="middle" fill="#8888a0" font-size="10">FastAPI + CORS</text>
+
+  <line x1="180" y1="190" x2="270" y2="50" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrow-cyan)" stroke-dasharray="4"/>
+  <text x="210" y="115" fill="#22d3ee" font-size="9">registra</text>
+  <defs><marker id="arrow-cyan" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#22d3ee"/></marker></defs>
+
+  <!-- Dependency Injection note -->
+  <rect x="140" y="280" width="420" height="120" rx="8" fill="rgba(250,204,21,.08)" stroke="#facc15" stroke-width="1.5" stroke-dasharray="6"/>
+  <text x="350" y="305" text-anchor="middle" fill="#facc15" font-size="13" font-weight="bold">Inyección de Dependencias (el "pegamento")</text>
+  <text x="350" y="330" text-anchor="middle" fill="#e0e0e8" font-size="11">api/dependencias.py crea RepositorioCategoriaMySQL()</text>
+  <text x="350" y="350" text-anchor="middle" fill="#e0e0e8" font-size="11">y lo inyecta en los endpoints con Depends()</text>
+  <text x="350" y="375" text-anchor="middle" fill="#8888a0" font-size="10">El caso de uso solo conoce la interfaz ABC del dominio</text>
+</svg>
+</div>
+
+<div class="highlight" style="margin-top:24px">
+  <strong>Conclusión:</strong> Clean Architecture no es solo una estructura de carpetas — es una forma de pensar las dependencias. El beneficio principal es que podés cambiar cualquier implementación técnica (BD, framework, API) sin tocar la lógica de negocio. Esto hace al código más mantenible, testeable y profesional.
+</div>
+
+<h3>Conceptos clave para llevar a casa</h3>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px">
+  <div class="card" style="text-align:center;padding:14px">
+    <div style="font-size:1.4rem;margin-bottom:4px">🎯</div>
+    <code style="font-size:.78rem;font-weight:600">Separación de Capas</code>
+    <p style="font-size:.72rem;color:var(--text-muted);margin-top:4px">Cada capa tiene su trabajo</p>
+  </div>
+  <div class="card" style="text-align:center;padding:14px">
+    <div style="font-size:1.4rem;margin-bottom:4px">⬆️</div>
+    <code style="font-size:.78rem;font-weight:600">Dependencias → Centro</code>
+    <p style="font-size:.72rem;color:var(--text-muted);margin-top:4px">Las externas conocen las internas</p>
+  </div>
+  <div class="card" style="text-align:center;padding:14px">
+    <div style="font-size:1.4rem;margin-bottom:4px">🔌</div>
+    <code style="font-size:.78rem;font-weight:600">Programar a Interfaces</code>
+    <p style="font-size:.72rem;color:var(--text-muted);margin-top:4px">ABC en dominio, impl. en infra</p>
+  </div>
+  <div class="card" style="text-align:center;padding:14px">
+    <div style="font-size:1.4rem;margin-bottom:4px">💉</div>
+    <code style="font-size:.78rem;font-weight:600">Inyección de Deps</code>
+    <p style="font-size:.72rem;color:var(--text-muted);margin-top:4px">El pegamento entre capas</p>
+  </div>
+  <div class="card" style="text-align:center;padding:14px">
+    <div style="font-size:1.4rem;margin-bottom:4px">🧪</div>
+    <code style="font-size:.78rem;font-weight:600">Testeable</code>
+    <p style="font-size:.72rem;color:var(--text-muted);margin-top:4px">Mock del repo = tests aislados</p>
+  </div>
+</div>
+
+</section>
+
+</main>
+
+<footer style="margin-left:var(--sidebar-w);padding:24px 48px;border-top:1px solid var(--border);background:var(--card);text-align:center;font-size:.82rem;color:var(--text-muted)">
+  Hecho por: <strong style="color:var(--accent-blue)">Santiago Ramos</strong> · 3er Año · Tecnicatura Superior en Desarrollo de Software · Instituto Superior de Formación Docente Continua y Técnica "Don Cristobal de Aguirre"
+</footer>
+
+<script>
+// ═══════ Tab switching ═══════
+document.querySelectorAll('.tab-btns').forEach(btns => {
+  btns.addEventListener('click', e => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    const group = btn.closest('.tabs');
+    group.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    group.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ═══════ Scroll spy ═══════
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('#nav-links a');
+const progressFill = document.getElementById('progress-fill');
+
+function updateNav() {
+  let current = '';
+  const scrollY = window.scrollY + 60;
+  sections.forEach(sec => {
+    if (sec.offsetTop <= scrollY) current = sec.id;
+  });
+  navLinks.forEach(link => {
+    link.classList.toggle('active', link.getAttribute('href') === '#' + current);
+  });
+  // Progress
+  const docH = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docH > 0 ? (window.scrollY / docH) * 100 : 0;
+  progressFill.style.width = pct + '%';
+}
+
+window.addEventListener('scroll', updateNav, {passive: true});
+updateNav();
+
+// ═══════ Section reveal on scroll ═══════
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, {threshold: 0.08});
+sections.forEach(s => observer.observe(s));
+
+// ═══════ Close sidebar on mobile after click ═══════
+navLinks.forEach(link => {
+  link.addEventListener('click', () => {
+    if (window.innerWidth <= 860) {
+      document.getElementById('sidebar').classList.remove('open');
+    }
+  });
+});
+</script>
+</body>
+</html>
